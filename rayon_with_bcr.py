@@ -2,22 +2,26 @@ import numpy as np
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 import scipy.integrate as itg
+import sys
 
 from profil_celerite import ProfilCelerite
 c = ProfilCelerite.from_csv("celerite_c2.csv")
 
-ds = 1e-4
+ds = 1e-3
 dx = 1e-8
 dy = 1e-8
 dz = 1e-8
 w  = 6e5
 epsilon = 5e-5
-S_SPAN = 3e-4
-NB_RAYON = 1
+S_SPAN = 30
+NB_RAYON = 4
 NB_FRONT_D_ONDE = 1
 NB_RAYON_AFFICHE = 4
-PAS_AFFICHAGE = 1
+PAS_AFFICHAGE = 1000
 norm_p_min=1e-10
+
+# Used to check if every vector of the BCR is sain. 
+debug = False
 
 def c_2(x, y, z):
     #print(c(-z)**-2)
@@ -171,15 +175,11 @@ def calcul_new_base(x, y, z, p1, p2, p3, angle_alpha):
 
     eps2 = np.array([ -p2 / racine, p1 / racine, 0])
 
-    print("YAY")
-    print(w/c_0(x, y, z)
-    print(np.linalg.norm(eps1))
-    print("YOY")
-     
-
     e1 = np.cos(angle_alpha)*eps1 - np.sin(angle_alpha)*eps2 #e1
     e2 = np.sin(angle_alpha)*eps1 + np.cos(angle_alpha)*eps2 #e2
-    t = np.cross(e1, e2) #t
+
+    p = np.array([p1, p2, p3])
+    t = p/np.linalg.norm(p)
 
     return t, e1, e2
 
@@ -193,35 +193,34 @@ def base_centree_rayon(R_n, BCR_n_1):
         coord_ray = R_n[:, ind]  #PREND LES COORDONNÉES DU RAYON D'INDICE IND
         x, y, z = coord_ray[0], coord_ray[1], coord_ray[2]
 
-        sum_p2=[np.linalg.norm(coord_ray[[3, 4]]) , #p1**2 + p2**2
-                np.linalg.norm(coord_ray[[4, 5]]) , #p2**2 + p3**2
-                np.linalg.norm(coord_ray[[5, 3]])   #p3**2 + p1**2
+        p = coord_ray[3:6]
+        px, py, pz = coord_ray[3], coord_ray[4], coord_ray[5]
+
+        sum_p2=[np.linalg.norm(p[[0, 1]]) , #p1**2 + p2**2
+                np.linalg.norm(p[[1, 2]]) , #p2**2 + p3**2
+                np.linalg.norm(p[[2, 0]])   #p3**2 + p1**2
         ]       
 
         alpha(0, derivee_alpha0, sum_p2[0], coord_ray, ind, BCR_new, BCR_n_1) 
         alpha(1, derivee_alpha1, sum_p2[1], coord_ray, ind, BCR_new, BCR_n_1)
         alpha(2, derivee_alpha2, sum_p2[2], coord_ray, ind, BCR_new, BCR_n_1)
 
-
         # Repr Choice
-        nb_sum_p2_max = sum_p2.index(np.max(sum_p2))  # (x, y, z)
-        
-        p1, p2, p3 = impulse_for_new_base(nb_sum_p2_max, coord_ray)
+        nb_sum_p2_max = sum_p2.index(np.max(sum_p2))
+
+        p1, p2, p3 = impulse_for_new_base(nb_sum_p2_max, p) 
 
         alpha_star = BCR_new[nb_sum_p2_max, ind]
 
         t, e1, e2 = calcul_new_base(x, y, z, p1, p2, p3, alpha_star)
 
-        print(np.linalg.norm(t), np.linalg.norm(e1), np.linalg.norm(e2))
-
-        print(np.dot(t, e1), np.dot(t, e2), np.dot(e1, e2))
-        p = np.array([p1, p2, p3])
-        print(np.cross(t, p))
+        t = impulse_for_new_base( 3 - nb_sum_p2_max, t) # Not completly sure that should be here
+        e1 = impulse_for_new_base( 3 - nb_sum_p2_max, e1) #It put the coordinate back to the classic carthesian order (x, y, z)
+        e2 = impulse_for_new_base( 3 - nb_sum_p2_max, e2) #Needed at least for the plotting. I dont know for the other computation
 
         BCR_new[3:6, ind] = t
         BCR_new[6:9, ind] = e1
         BCR_new[9:12, ind] = e2
-
 
     return BCR_new
         
@@ -257,18 +256,42 @@ for ind in range(NB_RAYON):  #ind est l'indice du rayon
     
     #BCR
     p1, p2, p3 = impulse_for_new_base(nb_sum_p2_max, p)
-
     t, e1, e2 = calcul_new_base(x, y, z, p1, p2, p3, 0) 
+
+    t = impulse_for_new_base(3-nb_sum_p2_max, t)
+    e1 = impulse_for_new_base(3-nb_sum_p2_max, e1)
+    e2 = impulse_for_new_base(3-nb_sum_p2_max, e2)
+
     BCR[0, 3:6, ind] = t
     BCR[0, 6:9, ind] = e1
     BCR[0, 9:12, ind] = e2
 
 R_n = R[0]
 BCR_n = BCR[0, :, :] 
-
 #COMPUTE
 for i in tqdm(range(1, NB_POINTS * PAS_AFFICHAGE-1)): #! WEIRD
 
+    # CHECK IF EVERYTHING ALRIGHT
+    if debug : 
+        p = R_n[3:6, 0]
+        t = BCR_n[3:6, 0]
+        e1 = BCR_n[6:9, 0]
+        e2 =  BCR_n[9:12, 0]
+
+        if np.dot(t, e1) >= 1e-6:
+            sys.exit(f"{i}-th: t not orthogonal to e1 on the first ray")
+        if np.dot(t, e2) >= 1e-6:
+            sys.exit(f"{i}-th: t not orthogonal to e2 on the first ray")
+        if np.linalg.norm(np.cross(t, p)) >= 1e-6:
+            sys.exit(f"{i}-th: t not colinar with p on the first ray")
+        if np.abs(np.linalg.norm(t) -1) >= 1e-6:
+            sys.exit(f"{i}-th: t norm is not 1")
+        if np.abs(np.linalg.norm(e1) - 1) >= 1e-6:
+            sys.exit(f"{i}-th: e1 norm is not 1")
+        if np.abs(np.linalg.norm(e2) - 1) >= 1e-6:
+            sys.exit(f"{i}-th: e2 norm is not 1")
+
+    # Compute next step
     res = Runge_Kutta_etape(R_n, equation)
     BCR_n = base_centree_rayon(res, BCR_n)
 
@@ -361,7 +384,7 @@ for name, color in [('T', 'red'), ('E1', 'blue'), ('E2', 'green')]:
         y=vectors[name]['y'],
         z=vectors[name]['z'],
         mode='lines',
-        line=dict(color=color, width=3),
+        line=dict(color=color, width=1),
         showlegend=False
     ))
 

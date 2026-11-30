@@ -2,10 +2,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 import scipy.integrate as itg
-import math
-
-
-
+import math 
 
 #############################################################
 ###         Calcul numérique de la propagation            ###
@@ -135,7 +132,7 @@ def Mat_M(x_0,s) :
 
 def position_caustique_analytique(x_0) : 
     s_prim = (1/(np.sqrt(2)*w*epsilon)*(-1 + np.sqrt(5))*np.sqrt(1+ epsilon*x_0))
-    return position_impulsion(x_0,s_prim)[0],position_impulsion(x_0,s_prim)[1]
+    return [position_impulsion(x_0,s_prim)[0],position_impulsion(x_0,s_prim)[1]]
 
 
 def droite(x_longueur=1/epsilon, alpha=np.pi/4, z_0=0, N=100):
@@ -206,28 +203,27 @@ def courbure(rayg,rayd,ray,t):
     k = derr(d[0],d[1])
     return k
 
-
-
 ##############################################################################
 ###                            AFFICHAGE                                   ###
 ##############################################################################
 
 ## Tracé de l'enveloppe
-kostik_X = [position_caustique_analytique(x)[0] for x in droite([0])]
-kostik_Z = [position_caustique_analytique(x)[1] for x in droite([0])]
+kostik_X = [position_caustique_analytique(x)[0] for x in droite()[0]]
+kostik_Z = [position_caustique_analytique(x)[1] for x in droite()[0]]
+
 
 plt.scatter(
     kostik_X,
     kostik_Z,
-    color="tab:red",
-    s=50,
+    color="tab:blue",
+    s=5,
     zorder=3,
     label=" Caustique : enveloppe des rayons ")
 
 
 ## Tracé des rayons
 for i in range(len(rays)) : 
-    plt.plot(rays[i][0],rays[i][1], alpha = 0.6)
+    plt.plot(rays[i][0],rays[i][1], alpha = 0.5)
 
 ## Tracé de la condition initiale
 X_0 = droite()[0]
@@ -235,7 +231,8 @@ Z_0 = droite()[2]
 
 plt.plot(X_0,
          Z_0,
-        label = "Plan initial d'émission")
+        label = "Surface initiale",
+        c = 'r')
 
 ## Plottage 
 plt.ylabel(' Profondeur ')
@@ -245,6 +242,9 @@ plt.show()
 
 
     
+
+
+
 
 
 """

@@ -118,6 +118,8 @@ def plan(x_largeur=10,y_largeur=10, centre=(0,0), z_0=-200, N=10):
 ###################################################################################
 
 
+Profil_célérité = [ (c_2(0,0,z))**(-1/2) for z in ]
+
 def position_impulsion(x_0,s) :
     x = x_0 + np.sqrt(2)*w*np.sqrt(1+epsilon*x_0)*s
     z = -x_0 + np.sqrt(2)*w*np.sqrt(1+epsilon*x_0)*s - (w**2)*epsilon*s**2
@@ -129,6 +131,8 @@ def Mat_M(x_0,s) :
     m11 = 2*(w**2)*epsilon*((w/np.sqrt(2))*np.sqrt(1+epsilon*x_0)- (w**2)*epsilon*s)
     m12 = (w**2)*epsilon*(-1 +(w*epsilon/np.sqrt(2))*(1/np.sqrt(1+epsilon*x_0))*s)
     m22 = -(((w**2)*(epsilon**2)/2)/(1+epsilon*x_0))*s
+    return [[m11,m12],[m12,m22]]
+
 
 def position_caustique_analytique(x_0) : 
     s_prim = (1/(np.sqrt(2)*w*epsilon)*(-1 + np.sqrt(5))*np.sqrt(1+ epsilon*x_0))
@@ -147,61 +151,54 @@ nb_ray=1000
 Abs_curv = np.linspace(0,0.05, nb_ray)
 rays = []
 for x in droite()[0] :
-    X = []
-    Z = []
+    X_r = []
+    Z_r = []
     for s in Abs_curv :
-        X.append(position_impulsion(x,s)[0])
-        Z.append(position_impulsion(x,s)[1])
-    rays.append([X,Z])
+        X_r.append(position_impulsion(x,s)[0])
+        Z_r.append(position_impulsion(x,s)[1])
+    rays.append([X_r,Z_r])
 
 def front_onde(s) :
     Front = []
     for r in rays :
         Front.append(r[s*nb_ray])
 
+
+
 #############################################################################
-###                 Calcul de courbure 2D                                 ###
+##                Implémentation prévision caustique                       ##
 #############################################################################
 
-#tu dois changer determiner position indice, qui te donne les points pour calculer ta courbure
+## Calcul de la jacobienne associée au flot hamiltonien
+
+Positions =  sigma(X,Y,Z) #liste des abcisses curvilignes sigma des points d'un rayon
+Matrices_M = [Mat_M(x,s) for x in droite()[0] ] #matrice M donnée par l'équation de ricatti et fournie par le groupe 
+Profondeurs = 
+sigma_0=Positions[0]
+
+def integrale_eq67(sigma_0, sigma, profondeurs, positions, matrices_M):
+    z = profondeurs
+    s = positions
+    v = c(-z)
+    f = (v*2)(matrices_M[:, 0, 0] + matrices_M[:, 1, 1])
+    masque = (s>= sigma_0) & (s <= sigma)
+    return np.trapz(f[masque], s[masque])
+
+Intégrales=[]
+for abcisse_s in Positions :
+    Intégrales.append(integrale_eq67(sigma_0,abcisse_s,Profondeurs,Positions,Matrices_M))
+plt.plot(Positions,Intégrales)
+plt.show()
 
 
-def distance_N2(p, q):
-    """Distance euclidienne entre deux points [x, y]."""
-    return math.hypot(p[0] - q[0], p[1] - q[1])
 
-def derr(p1,p2):
-    d = distance_N2(p1,p2)
-    return [(p2[0]-p1[0])/d,(p2[1]-p1[1])/d]
 
-def courbure(rayg,rayd,ray,t):
-    """donne la courbure k sur le rayon ray à l'aide des valeurs de rayg et rayd (resp gauche et droite).
-    Il ne faut que deux rayons dans rayg et rayd ET qu'ils soient dans le bon ordre !
-    g: plus loin, plus proche, d: plus proche, plus loin
-    - se règle au tir du rayon - ne gère pas les problèmes de retournement du front d'onde / de caustiques"""
 
-    #pos_ref,b,ind_ref = determiner_position_indice(ray,t) #rayon de référence, sur lequel on calcule la courbure
-    posg = []
-    posd = []
 
-    if not b:
-        return False,0,0 #en dehors de la mer !
-    for r in rayg:
-   #     pos,b,indice = determiner_position_indice(r,t)
-        posg.append(pos)
 
-    for r in rayd:
-    #    pos,b,indice = determiner_position_indice(r,t)
-        #print("indice",indice)
-        posd.append(pos)
 
-    d = []
-    for (x1,x2) in [posg,posd]:
-        x0 = derr(x1,x2)
-        d.append(x0)
 
-    k = derr(d[0],d[1])
-    return k
+
 
 ##############################################################################
 ###                            AFFICHAGE                                   ###

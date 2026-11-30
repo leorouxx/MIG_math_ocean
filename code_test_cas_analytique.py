@@ -117,8 +117,8 @@ def plan(x_largeur=10,y_largeur=10, centre=(0,0), z_0=-200, N=10):
 ### Profil de célérité à gradient constant vers le bas, et plan initial à -pi/4 ###
 ###################################################################################
 
-
-Profil_célérité = [ (c_2(0,0,z))**(-1/2) for z in ]
+Prof_Z = np.linspace(0,-2000, 10 000) 
+Profil_célérité = [ (c_2(0,0,z))**(-1/2) for z in Prof_Z]
 
 def position_impulsion(x_0,s) :
     x = x_0 + np.sqrt(2)*w*np.sqrt(1+epsilon*x_0)*s
@@ -172,8 +172,10 @@ def front_onde(s) :
 ## Calcul de la jacobienne associée au flot hamiltonien
 
 Positions =  sigma(X,Y,Z) #liste des abcisses curvilignes sigma des points d'un rayon
-Matrices_M = [Mat_M(x,s) for x in droite()[0] ] #matrice M donnée par l'équation de ricatti et fournie par le groupe 
-Profondeurs = 
+def Matrices_M(x) :
+    return [Mat_M(x,s) for s in Abs_curv ] #matrice M donnée par l'équation de ricatti et fournie par le groupe *
+Matrices_complètes = [ Matrices_M(x) for x in droite()[0]]
+Profondeurs = rays[0][0]
 sigma_0=Positions[0]
 
 def integrale_eq67(sigma_0, sigma, profondeurs, positions, matrices_M):

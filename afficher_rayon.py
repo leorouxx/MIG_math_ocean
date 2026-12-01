@@ -216,6 +216,7 @@ def lecture(file, pas_lecture = 1):
             sigma_ray = []
             
             for i in range(0, len(points), pas_lecture):
+                print(points[i].split(" "))
                 x, y, z, temps, amplitude, sigma_calculer, _ = points[i].split(" ")
                 X_ray.append(float(x))
                 Y_ray.append(float(y))

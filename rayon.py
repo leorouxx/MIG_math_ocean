@@ -7,7 +7,7 @@ import math
 
 # renvoie la BCR (t, e1, e2)
 def bcr(etat, c, w):
-    x, y, z, px, py, pz, _, a1, a2, a3,_,_,_,_,_,_ = etat
+    x, y, z, px, py, pz, _, a1, a2, a3,_,_,_,_,_,_,_ = etat
     racine1 = np.linalg.norm(np.array([px, py]))
     racine2 = np.linalg.norm(np.array([py, pz]))
     racine3 = np.linalg.norm(np.array([pz, px]))
@@ -91,7 +91,7 @@ def Hess_c_n (c, epsilon, x, y, z, e1, e2) :
 
 # derive les variables d'état :c(x, y, z)
 def f_p(etat, CONST, c, grad_c_2, grad_c, CI):
-    x, y, z, px, py, pz, tps,alp_1, alp_2,alp_3,M_11, M_12, M_21, M_22, F, _ = etat
+    x, y, z, px, py, pz, tps,alp_1, alp_2,alp_3,M_11, M_12, M_21, M_22, F, _ ,logdetJ= etat
     #F = integral(0-->sigma (c*tr(M)))
     d_etat = np.ones_like(etat)*(-1)
 
@@ -138,6 +138,7 @@ def f_p(etat, CONST, c, grad_c_2, grad_c, CI):
 
     d_etat[14] = (2 * CONST[4])*(M_11 + M_22) # df/ds = 2*w*tr(M)
     d_etat[15] = 2*CONST[4]/c(x,y,z)
+    d_etat[16] = 2*CONST[4]*c(x,y,z)*(M_11+M_22)
 
     return d_etat
 
@@ -164,7 +165,7 @@ def main(CI):
                             CI[4][id_rayon], CI[5][id_rayon], CI[6][id_rayon],  # p
                             0,                                                  # t
                             0, 0, 0,                                            # alpha
-                            CI[12][0,0], CI[12][1,0], CI[12][0,1], CI[12][1,1],0, 0]) #M_11,M_12,M_12,M_21, fonction F, sigma                                  
+                            CI[12][0,0], CI[12][1,0], CI[12][0,1], CI[12][1,1],0, 0, 0]) #M_11,M_12,M_12,M_21, fonction F, sigma , det(jacob)                                
             
             rays = [etat] #? utilité/nécessaire ?
             
@@ -174,24 +175,24 @@ def main(CI):
             data.write(f'{etat[6]} ')                     # temps
             data.write(f'{CI[13]} ') #Amplitude initial
             data.write(f'{etat[15]} ') #Sigma initial
-
+            data.write(f'{etat[16]}')
             t, e1, e2 = bcr(etat, CI[8], CI[7][4])
 
-            data.write(f'{False}')
+            data.write(f'{0}')
             data.write(';')
 
 
             lam_moyen_prev = (CI[12][0,0] + CI[12][1,1])/2
             for i in range(1, nb_etape_max):
-                res = Runge_Kutta_etape(rays[-1], f_p, CI[7], CI[8], CI[9], CI[10], CI)
+                res = Runge_Kutta_etape(rays[-1], f_p, CI[7], CI[8], CI[9], CI[10], CI[16], CI)
                 if res[2] > 0:
                     break # on arrete la simulation à la surface 
                 rays.append(res.copy())
                 etat = res
 
                 amplitude_decibel = (-10/(math.log(10.0)))*etat[14] + 10 * np.log10(c(etat[0], etat[1], etat[2])/ c(CI[1][id_rayon], CI[2][id_rayon], CI[3][id_rayon])) + CI[13]
-                if(i%500 == 0):
-                    print(f"Rayon: {id_rayon + 1} au temps {etat[6]} avec une amplitude: {amplitude_decibel} avec un abscisse cruviligne de {etat[15]}")
+                # if(i%500 == 0):
+                    # print(f"Rayon: {id_rayon + 1} au temps {etat[6]} avec une amplitude: {amplitude_decibel} avec un abscisse cruviligne de {etat[15]}")
                 if(math.isnan(amplitude_decibel)):
                     print("Amplitude is Nan")
                     break
@@ -204,29 +205,33 @@ def main(CI):
                 # Caustiques
                 M11 = etat[12]
                 M22 = etat[14]
+                M12 = etat[13]
 
                 sigma = etat[15]
 
+                # Calcul du det de la jacobienne CI
+                print(etat[16])
+
+
                 # Réglage léger : seuil de divergence + saut brusque entre deux points enregistrés
                 SEUIL = 0.5
-                SAUT_MAX = 0.05
-
-                lam_moy = 0.5 * (M11 + M22)
+                SAUT_MAX = 0.04
+                """
+                lam_moy = 0.5 * (M11 + M22)/(M11 * M22 - M12**2)
 
 
                 saut = np.zeros_like(lam_moy, dtype=float)
                 saut = np.abs(lam_moy - lam_moyen_prev)
 
-                print(~np.isfinite(lam_moy), (np.abs(lam_moy) > SEUIL), (saut > SAUT_MAX))
-
                 est_suspect = (~np.isfinite(lam_moy)) | (np.abs(lam_moy) > SEUIL) | (saut > SAUT_MAX)
-                data.write(f'{est_suspect} ')
+                data.write(f'{int(est_suspect)}')
 
                 if est_suspect : 
-                    print("ok")
+                    print(lam_moy, M11 * M22 - M12**2)
                     break
 
                 lam_moyen_prev = lam_moy
+                """
 
                 data.write(';')
 
@@ -240,4 +245,6 @@ if __name__ == "__main__":
     main(CI())
     fin = time.time()
 
+
     print(f'Durée : {fin-debut:.3}s')
+

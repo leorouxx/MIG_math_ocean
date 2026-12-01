@@ -1,6 +1,7 @@
 import numpy as np
 from const import CONST, c, grad_c_2, grad_c
 
+
 def sphere(w, c, center = (0, 0, -2000), radius = 10, Nphi=10, Ntheta=20, phi0 = 0, phi1=np.pi, theta0 = 0, theta1 =2*np.pi):
     phi = np.linspace(phi0, phi1, Nphi)
     theta = np.linspace(theta0, theta1, Ntheta)
@@ -21,11 +22,38 @@ def sphere(w, c, center = (0, 0, -2000), radius = 10, Nphi=10, Ntheta=20, phi0 =
     return (x,y,z, px, py, pz) 
 
 
-def CI():
-    nb_rayon = 4
-    X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 = sphere(CONST[4], c, Nphi=2, Ntheta=2, phi0=3*np.pi/7,  phi1=7*np.pi/10, theta1=2, center=(0,0,-2000))
+def CI(nb_process):
+    Nphi = 7
+    Ntheta = 7
+    phi0 = 3*np.pi/7
+    phi1 = 7*np.pi/10
+    theta1 = 2
+    nb_rayon = Nphi*Ntheta
 
+    X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 = sphere(CONST[4], c, Nphi=Nphi, Ntheta=Ntheta, phi0=phi0,  phi1=phi1, theta1=theta1, center=(0,0,-2000))
+    
 
-    return [nb_rayon, X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0, 
-            CONST, c, grad_c_2, grad_c, 0]
+    return [
+        [
+            (nb_rayon * (i + 1))//nb_process - (nb_rayon * i)//nb_process,
+
+            X_0[(nb_rayon * i) // nb_process : (nb_rayon * (i + 1)) // nb_process], 
+            Y_0[(nb_rayon * i) // nb_process : (nb_rayon * (i + 1)) // nb_process], 
+            Z_0[(nb_rayon * i) // nb_process : (nb_rayon * (i + 1)) // nb_process], 
+
+            P_x_0[(nb_rayon * i) // nb_process : (nb_rayon * (i + 1)) // nb_process], 
+            P_y_0[(nb_rayon * i) // nb_process : (nb_rayon * (i + 1)) // nb_process], 
+            P_z_0[(nb_rayon * i) // nb_process : (nb_rayon * (i + 1)) // nb_process], 
+
+            CONST, 
+            c, 
+            grad_c_2, 
+            grad_c, 
+            i,
+            0,  #! temporaire cf groupe 4
+            0,  #! temporaire cf groupe 4
+            False
+        ] 
+
+        for i in range(nb_process)]
 

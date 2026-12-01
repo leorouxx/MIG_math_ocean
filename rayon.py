@@ -1,8 +1,7 @@
-import numpy as np
-from afficher_rayon import afficher_rayons_with_BCR
-from conditions_initiales import CI
-import sys
 import time 
+import numpy as np
+from multiprocessing import Process, Queue
+from conditions_initiales import CI
 
 
 
@@ -46,11 +45,14 @@ def f_p(etat, CONST, c, grad_c_2, grad_c):
 
 # renvoie l'état à l'étape d'après
 def Runge_Kutta_etape(etat, func, CONST, c, grad_c_2, grad_c):
-    k1 = func(etat, CONST, c, grad_c_2, grad_c)
-    k2 = func(etat.copy() + k1 * CONST[0]/2, CONST, c, grad_c_2, grad_c)
-    k3 = func(etat.copy() + k2 * CONST[0]/2, CONST, c, grad_c_2, grad_c)
-    k4 = func(etat.copy() + k3 * CONST[0], CONST, c, grad_c_2, grad_c)
-    return etat.copy() + (k1 + 2*k2 + 2*k3 + k4) * CONST[0] / 6
+    
+
+    k1 = func(etat                  , CONST, c, grad_c_2, grad_c)
+    k2 = func(etat + k1 * CONST[0]/2, CONST, c, grad_c_2, grad_c)
+    k3 = func(etat + k2 * CONST[0]/2, CONST, c, grad_c_2, grad_c)
+    k4 = func(etat + k3 * CONST[0]  , CONST, c, grad_c_2, grad_c)
+    
+    return etat + (k1 + 2*k2 + 2*k3 + k4) * CONST[0] / 6
 
 # renvoie la BCR (t, e1, e2)
 def bcr(etat, c, w):
@@ -108,50 +110,82 @@ def bcr(etat, c, w):
 
 
 # CI = [nb_rayon, X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 (de taille nb_rayon), 
-#       CONST, c, grad_c_2, grad_c, id_thread]
-def main(CI):
+#       CONST, c, grad_c_2, grad_c, id_thread, M0, A0, debug]
+
+
+def main(CI, queue):
     nb_etape_max = round(CI[7][5]/CI[7][0]) # S_SPAN/ds, nombre d'étape de simulation
                                             # du modèle
-    with open(f'data/data{CI[11]}', 'w') as data:
-        for id_rayon in range(CI[0]):
-            etat = np.array([CI[1][id_rayon], CI[2][id_rayon], CI[3][id_rayon], # q
-                            CI[4][id_rayon], CI[5][id_rayon], CI[6][id_rayon],  # p
-                            0,                                                  # t
-                            0, 0, 0])                                           # alpha
-            
-            rays = [etat] #? utilité/nécessaire ?
-            
-
-            # Enregistrement des CI
-            data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
-            data.write(f'{etat[3]} ')                     # temps
+    
+    Etat = []
+    if CI[14]: #if debug
+        Bcr = []
+    for id_rayon in range(CI[0]):
+        etat = np.array([CI[1][id_rayon], CI[2][id_rayon], CI[3][id_rayon], # q
+                        CI[4][id_rayon], CI[5][id_rayon], CI[6][id_rayon],  # p
+                        0,                                                  # t
+                        0, 0, 0])                                           # alpha
+        
+        
+        # Enregistrement des CI
+        Etat.append([etat])                  # temps
+        if CI[14]: #if debug
             t, e1, e2 = bcr(etat, CI[8], CI[7][4])
-            data.write(f'{t[0]},{t[1]},{t[2]} {e1[0]},{e1[1]},{e1[2]} {e2[0]},{e2[1]},{e2[2]}') # t e1 e2
-            data.write(';')
+            Bcr.append([(t,e1,e2)])
+        
+
+        for i in range(1, nb_etape_max):
+            res = Runge_Kutta_etape(etat, f_p, CI[7], CI[8], CI[9], CI[10])
+            if res[2] > 0:
+                break # on arrete la simulation à la surface
+            if res[2] < -10000:
+                break # On n'a pas de c pertinant plus profond 
             
-
-            for i in range(1, nb_etape_max):
-                res = Runge_Kutta_etape(rays[-1], f_p, CI[7], CI[8], CI[9], CI[10])
-                if res[2] > 0:
-                    break # on arrete la simulation à la surface 
-                rays.append(res)
-                etat = res
-                t, e1, e2 = bcr(etat, CI[8], CI[7][4])
+            etat = res.copy()
+            t, e1, e2 = bcr(etat, CI[8], CI[7][4])
 
 
-                # Enregistrement         
-                data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
-                data.write(f'{etat[3]} ')                     # temps
-                data.write(f'{t[0]},{t[1]},{t[2]} {e1[0]},{e1[1]},{e1[2]} {e2[0]},{e2[1]},{e2[2]}') # t e1 e2
-                data.write(';')
-            data.write('\n')
+            # Enregistrement     
+            if i%CI[7][6] == 0:    
+                Etat[id_rayon].append(etat)                  
+                if CI[14]: #if debug
+                    t, e1, e2 = bcr(etat, CI[8], CI[7][4])
+                    Bcr[id_rayon].append((t,e1,e2))
+
+
+    print(f'Fin thread {CI[11]}')
+    if CI[14]: #if debug
+        queue.put((Etat, Bcr))
+    else:
+        queue.put(Etat) 
 
 
 
 
 if __name__ == "__main__":
     debut = time.time()
-    main(CI())
+    P = []
+    queue = Queue()
+
+    for ci in CI(32): # Il y a 32 coeurs
+        p = Process(target=main, args=(ci, queue))
+        P.append(p)
+
+    for p in P:
+        p.start()
+
+    with open("data/data", "x") as data:
+        for _ in range(len(P)):
+            Etat = queue.get()
+            for Etat_ray in Etat:
+                for etat in Etat_ray:
+                    data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
+                    data.write(f'{etat[6]}')                      # temps
+                    data.write(';')
+                data.write('\n')
+        
+
+
     fin = time.time()
 
     print(f'Durée : {fin-debut:.3}s')

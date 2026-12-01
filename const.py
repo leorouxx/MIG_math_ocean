@@ -4,13 +4,13 @@ c_0 = ProfilCelerite.from_csv("celerite_c2.csv")
 # DÉFINITION DES CONSTANTES
 
 CONST = [
-    1e-3, # ds 
+    1e-5, # ds 
     1e-8, # dx 
     1e-8, # dy 
     1e-8, # dz 
     6e5, # w  
 
-    30, # S_SPAN
+    6, # S_SPAN
     500, # PAS_ENREGISTRE
 
     1e-10, # norm_p_min

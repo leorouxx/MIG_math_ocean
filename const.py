@@ -8,9 +8,9 @@ CONST = [
     1e-6, # dx 
     1e-6, # dy 
     1e-6, # dz 
-    6e4,# w  
+    5e4,# w  
 
-    30, # S_SPAN
+    50, # S_SPAN
     500, # PAS_ENREGISTRE
 
     1e-10, # norm_p_min

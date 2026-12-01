@@ -7,7 +7,7 @@ import math
 
 # renvoie la BCR (t, e1, e2)
 def bcr(etat, c, w):
-    x, y, z, px, py, pz, _, a1, a2, a3,_,_,_,_,_ = etat
+    x, y, z, px, py, pz, _, a1, a2, a3,_,_,_,_,_,_ = etat
     racine1 = np.linalg.norm(np.array([px, py]))
     racine2 = np.linalg.norm(np.array([py, pz]))
     racine3 = np.linalg.norm(np.array([pz, px]))
@@ -91,7 +91,7 @@ def Hess_c_n (c, epsilon, x, y, z, e1, e2) :
 
 # derive les variables d'état :c(x, y, z)
 def f_p(etat, CONST, c, grad_c_2, grad_c, CI):
-    x, y, z, px, py, pz, tps,alp_1, alp_2,alp_3,M_11, M_12, M_21, M_22, F = etat
+    x, y, z, px, py, pz, tps,alp_1, alp_2,alp_3,M_11, M_12, M_21, M_22, F, _ = etat
     #F = integral(0-->sigma (c*tr(M)))
     d_etat = np.ones_like(etat)*(-1)
 
@@ -137,6 +137,7 @@ def f_p(etat, CONST, c, grad_c_2, grad_c, CI):
     d_etat[12] = (2*CONST[4])/c(x,y,z)*(S[0,1] - c(x,y,z)* M_12*(M_22 + M_11)) #M_uv,s = (-c^-2 c_uv - cM_uv(M_uu^2 + M_vv^2)) 2 w / c
 
     d_etat[14] = (2 * CONST[4])*(M_11 + M_22) # df/ds = 2*w*tr(M)
+    d_etat[15] = 2*CONST[4]/c(x,y,z)
 
     return d_etat
 
@@ -152,7 +153,7 @@ def Runge_Kutta_etape(etat, func, CONST, c, grad_c_2, grad_c, CI):
 
 
 # CI = [nb_rayon, X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 (de taille nb_rayon), 
-#       CONST, c, grad_c_2, grad_c, id_thread, M initiale, Amplitude initiale en decibel]
+#       CONST, c, grad_c_2, grad_c, id_thread, M initiale, Amplitude initiale en decibel,Id_rayon]
 def main(CI):
     nb_etape_max = round(CI[7][5]/CI[7][0]) # S_SPAN/ds, nombre d'étape de simulation
                                             # du modèle
@@ -163,7 +164,7 @@ def main(CI):
                             CI[4][id_rayon], CI[5][id_rayon], CI[6][id_rayon],  # p
                             0,                                                  # t
                             0, 0, 0,                                            # alpha
-                            CI[12][0,0], CI[12][1,0], CI[12][0,1], CI[12][1,1],0]) #M_11,M_12,M_12,M_21                                  
+                            CI[12][0,0], CI[12][1,0], CI[12][0,1], CI[12][1,1],0, 0]) #M_11,M_12,M_12,M_21, fonction F, sigma                                  
             
             rays = [etat] #? utilité/nécessaire ?
             
@@ -171,7 +172,8 @@ def main(CI):
             # Enregistrement des CIw
             data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
             data.write(f'{etat[6]} ')                     # temps
-            data.write(f'{CI[13]} ')
+            data.write(f'{CI[13]} ') #Amplitude initial
+            data.write(f'{etat[15]} ') #Sigma initial
             t, e1, e2 = bcr(etat, CI[8], CI[7][4])
             data.write(';')
 
@@ -186,14 +188,15 @@ def main(CI):
 
                 amplitude_decibel = (-10/(math.log(10.0)))*etat[14] + 10 * np.log10(c(etat[0], etat[1], etat[2])/ c(CI[1][id_rayon], CI[2][id_rayon], CI[3][id_rayon])) + CI[13]
                 if(i%500 == 0):
-                    print(f"Rayon: {id_rayon + 1} au temps {etat[6]} avec une amplitude: {amplitude_decibel}")
+                    print(f"Rayon: {id_rayon + 1} au temps {etat[6]} avec une amplitude: {amplitude_decibel} avec un abscisse cruviligne de {etat[15]}")
                 if(math.isnan(amplitude_decibel)):
                     print("Amplitude is Nan")
                     break
                 # Enregistrement         
                 data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
                 data.write(f'{etat[6]} ')                     # temps
-                data.write(f'{amplitude_decibel} ')         #Decibel   
+                data.write(f'{amplitude_decibel} ')         #Decibel 
+                data.write(f'{etat[15]} ')         #Sigma   
 
                 data.write(';')
             data.write('\n')

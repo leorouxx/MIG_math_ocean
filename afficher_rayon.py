@@ -1,6 +1,29 @@
 import numpy as np
 import plotly.graph_objects as go
+import matplotlib.pyplot as plt
 from tqdm import tqdm
+
+def afficher_amplitude_dB(A, sigma):
+    """Trace l'amplitude en décibels en fonction de sigma en échelle logarithmique."""
+    plt.figure(figsize=(10, 5))
+
+    for i in range(len(A)):
+        A_ray = np.asarray(A[i], dtype=float)
+        sigma_ray = np.asarray(sigma[i], dtype=float)
+
+        # Conversion en décibels (référence = amplitude initiale du rayon ou 1.0)
+        # Filtrage des valeurs valides et sigma > 0 (indispensable pour l'axe log)
+        mask = (sigma_ray > 0) & np.isfinite(sigma_ray) & np.isfinite(A_ray)
+        
+        plt.semilogx(sigma_ray[mask], A_ray[mask], linewidth=1.8, label=f"Rayon {i+1}")
+
+    plt.xlabel(r"Distance $\sigma$ (échelle log)")
+    plt.ylabel("Amplitude (dB)")
+    plt.title(r"Évolution de l'amplitude en décibels en fonction de $\log(\sigma)$")
+    plt.grid(True, which="both", linestyle="--", alpha=0.6)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
 
 # X = (nb_rayon, nb_point)
 def afficher_rayons_with_BCR(X,Y,Z, T, E1, E2):
@@ -182,6 +205,7 @@ def lecture(file, pas_lecture = 1):
         Z = []
         Temps = [] 
         A = []
+        sigma = []
         for line in data.readlines():
             points = line.split(";")[:-1] 
             X_ray = []
@@ -189,14 +213,16 @@ def lecture(file, pas_lecture = 1):
             Z_ray = []
             Temps_ray = []
             A_ray = []
+            sigma_ray = []
             
             for i in range(0, len(points), pas_lecture):
-                x, y, z, temps, amplitude,_ = points[i].split(" ")
+                x, y, z, temps, amplitude, sigma_calculer, _ = points[i].split(" ")
                 X_ray.append(float(x))
                 Y_ray.append(float(y))
                 Z_ray.append(float(z))
                 Temps_ray.append(float(temps))
                 A_ray.append(float(amplitude))
+                sigma_ray.append(float(sigma_calculer))
 
             
             X.append(X_ray)
@@ -204,9 +230,11 @@ def lecture(file, pas_lecture = 1):
             Z.append(Z_ray)
             Temps.append(Temps_ray)
             A.append(A_ray)
+            sigma.append(sigma_ray)
 
-    print(len(X[0]), len(Y[1]), len(Z[2]), len(A[0]))
+    #print(len(X[0]), len(Y[1]), len(Z[2]), len(A[0]))
     afficher_rayons(X,Y,Z,A)
+    afficher_amplitude_dB(A, sigma)
 
 # compiler_fichiers(32)
-lecture("data/data0", pas_lecture=500)
+lecture("data/data0", pas_lecture=50)

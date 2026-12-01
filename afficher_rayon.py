@@ -116,25 +116,23 @@ def afficher_rayons(X,Y,Z):
 # renvoie le front t=t
 def front_d_onde(X,Y,Z,Temps, t):
     indices = np.zeros(len(Temps),dtype=int)
-    plus_proche = abs(Temps[0]-t)
     
     for id_ray in range(len(Temps)):
         for i in range(len(Temps[id_ray])):
             if abs(Temps[id_ray][i]-t) < abs(Temps[id_ray][indices[id_ray]]-t):
-                indices[abs(Temps[i]-t) < plus_proche] = i
-                plus_proche[abs(Temps[i]-t) < plus_proche] = abs(Temps[i]-t)[abs(Temps[i]-t) < plus_proche]
-        
+                indices[id_ray] = i
 
-    return (np.array([X[indices[i], i] for i in range(len(indices))]),
-            np.array([Y[indices[i], i] for i in range(len(indices))]), 
-            np.array([Z[indices[i], i] for i in range(len(indices))]))
+                
+    return ([X[i][indices[i]] for i in range(len(indices))],
+            [Y[i][indices[i]] for i in range(len(indices))], 
+            [Z[i][indices[i]] for i in range(len(indices))])
 
 
-def afficher_rayons_front_onde(X,Y,Z, Temps):
-    print(Temps[0])
+def afficher_rayons_front_onde(X,Y,Z, Temps, nb_front, pas_rayon=10):
     fig = go.Figure()
+    t_max_poss = max([Temps[i][-1] for i in range(len(Temps))])
 
-    for i in tqdm(range(len(X))):
+    for i in tqdm(range(0, len(X), pas_rayon)):
         X_ray = X[i]
         Y_ray = Y[i]
         Z_ray = Z[i]
@@ -145,8 +143,19 @@ def afficher_rayons_front_onde(X,Y,Z, Temps):
             y=Y_ray,
             z=Z_ray,
             mode='markers',
-            marker=dict(size=2, color='black'),
+            marker=dict(size=1, color='black'),
             showlegend=False
+        ))
+
+    for i in tqdm(range(nb_front)):
+        X_front, Y_front, Z_front = front_d_onde(X, Y, Z, Temps, t_max_poss*(i/nb_front))
+
+        # Plot points
+        fig.add_trace(go.Scatter3d(
+            x=X_front,
+            y=Y_front,
+            z=Z_front,
+            mode='lines'
         ))
 
 
@@ -214,7 +223,7 @@ def compiler_fichiers(nb_fichiers):
                     output.write(l)
 
 
-def lecture(file, pas_lecture = 1):
+def lecture(file, pas_lecture = 1, nb_front = 4):
     with open(file, "r") as data:
         X = []
         Y = [] 
@@ -241,7 +250,7 @@ def lecture(file, pas_lecture = 1):
             Temps.append(Temps_ray)
 
     print(len(X[0]), len(Y[1]), len(Z[2]))
-    afficher_rayons_front_onde(X,Y,Z, Temps)
+    afficher_rayons_front_onde(X,Y,Z, Temps, nb_front)
 
 # compiler_fichiers(32)
-lecture("data/data", 10)
+lecture("data/data1", 20)

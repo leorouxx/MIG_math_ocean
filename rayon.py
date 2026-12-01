@@ -127,6 +127,8 @@ def main(CI, queue):
     Etat = []
     if CI[14]: #if debug
         Bcr = []
+    enregistrement_id = 0
+
     for id_rayon in range(CI[0]):
         etat = np.array([CI[1][id_rayon], CI[2][id_rayon], CI[3][id_rayon], # q
                         CI[4][id_rayon], CI[5][id_rayon], CI[6][id_rayon],  # p
@@ -154,17 +156,26 @@ def main(CI, queue):
 
             # Enregistrement     
             if i%CI[7][6] == 0:    
-                Etat[id_rayon].append(etat)                  
+                Etat[enregistrement_id].append(etat)                  
                 if CI[14]: #if debug
                     t, e1, e2 = bcr(etat, CI[8], CI[7][4])
-                    Bcr[id_rayon].append((t,e1,e2))
+                    Bcr[enregistrement_id].append((t,e1,e2))
+
+        enregistrement_id = enregistrement_id + 1
+
+        if id_rayon % 5 == 0: # tous les 5 rayons, on dump
+            if CI[14]: #if debug
+                queue.put((Etat, Bcr))
+            else:
+                queue.put(Etat)
+            Etat = []
+            Bcr = []
+            enregistrement_id = 0
 
 
-    print(f'Fin thread {CI[11]}')
-    if CI[14]: #if debug
-        queue.put((Etat, Bcr))
-    else:
-        queue.put(Etat) 
+    print(f'Fin thread {CI[11]}') 
+
+    queue.put(None)
 
 
 
@@ -181,16 +192,20 @@ if __name__ == "__main__":
     for p in P:
         p.start()
 
-    with open("data/data", "x") as data:
-        for _ in range(len(P)):
+    with open("data/data1", "x") as data:
+        en_cours = 32
+        while(en_cours  > 0):
             Etat = queue.get()
-            #print(Etat)
-            for Etat_ray in Etat:
-                for etat in Etat_ray:
-                    data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
-                    data.write(f'{etat[6]}')                      # temps
-                    data.write(';')
-                data.write('\n')
+            if Etat is None:
+                en_cours = en_cours-1
+            else:
+                #print(Etat)
+                for Etat_ray in Etat:
+                    for etat in Etat_ray:
+                        data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
+                        data.write(f'{etat[6]}')                      # temps
+                        data.write(';')
+                    data.write('\n')
         
 
 

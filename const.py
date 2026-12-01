@@ -5,13 +5,13 @@ from profil_celerite import  c_interp
 # DÉFINITION DES CONSTANTES
 
 CONST = np.array([
-    1e-4, # ds 
+    1e-3, # ds 
     1e-8, # dx 
     1e-8, # dy 
     1e-8, # dz 
     6e4, # w  
 
-    10, # S_SPAN
+    100, # S_SPAN
     10, # PAS_ENREGISTRE
 
     1e-10, # norm_p_min

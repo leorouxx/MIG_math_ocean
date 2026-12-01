@@ -113,6 +113,56 @@ def afficher_rayons(X,Y,Z):
 
     fig.show()
 
+# renvoie le front t=t
+def front_d_onde(X,Y,Z,Temps, t):
+    indices = np.zeros(len(Temps),dtype=int)
+    plus_proche = abs(Temps[0]-t)
+    
+    for id_ray in range(len(Temps)):
+        for i in range(len(Temps[id_ray])):
+            if abs(Temps[id_ray][i]-t) < abs(Temps[id_ray][indices[id_ray]]-t):
+                indices[abs(Temps[i]-t) < plus_proche] = i
+                plus_proche[abs(Temps[i]-t) < plus_proche] = abs(Temps[i]-t)[abs(Temps[i]-t) < plus_proche]
+        
+
+    return (np.array([X[indices[i], i] for i in range(len(indices))]),
+            np.array([Y[indices[i], i] for i in range(len(indices))]), 
+            np.array([Z[indices[i], i] for i in range(len(indices))]))
+
+
+def afficher_rayons_front_onde(X,Y,Z, Temps):
+    print(Temps[0])
+    fig = go.Figure()
+
+    for i in tqdm(range(len(X))):
+        X_ray = X[i]
+        Y_ray = Y[i]
+        Z_ray = Z[i]
+
+        # Plot points
+        fig.add_trace(go.Scatter3d(
+            x=X_ray,
+            y=Y_ray,
+            z=Z_ray,
+            mode='markers',
+            marker=dict(size=2, color='black'),
+            showlegend=False
+        ))
+
+
+    # Layout
+    fig.update_layout(
+        scene=dict(
+            xaxis_title='X',
+            yaxis_title='Y',
+            zaxis_title='Z',
+            aspectmode='manual',
+            aspectratio=dict(x=1, y=1, z=1)
+        )
+    )
+
+    fig.show()
+
 
 def lecture_bcr(file, pas_lecture = 1):
     with open(file, "r") as data:
@@ -191,7 +241,7 @@ def lecture(file, pas_lecture = 1):
             Temps.append(Temps_ray)
 
     print(len(X[0]), len(Y[1]), len(Z[2]))
-    afficher_rayons(X,Y,Z)
+    afficher_rayons_front_onde(X,Y,Z, Temps)
 
 # compiler_fichiers(32)
-lecture("data/data")
+lecture("data/data", 10)

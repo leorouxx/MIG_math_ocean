@@ -23,11 +23,11 @@ def sphere(w, c, center = (0, 0, -2000), radius = 10, Nphi=10, Ntheta=20, phi0 =
 
 
 def CI(nb_process):
-    Nphi = 7
-    Ntheta = 7
-    phi0 = 3*np.pi/7
-    phi1 = 7*np.pi/10
-    theta1 = 2
+    Nphi = 12
+    Ntheta = 12
+    phi0 = 0 #3*np.pi/7
+    phi1 = 6*np.pi/10
+    theta1 = 2*np.pi
     nb_rayon = Nphi*Ntheta
 
     X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 = sphere(CONST[4], c, Nphi=Nphi, Ntheta=Ntheta, phi0=phi0,  phi1=phi1, theta1=theta1, center=(0,0,-2000))

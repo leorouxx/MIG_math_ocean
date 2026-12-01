@@ -2,11 +2,19 @@ import time
 import numpy as np
 from multiprocessing import Process, Queue
 from conditions_initiales import CI
+from numba import njit
+from const import CONST
 
+import warnings
+
+from numba.core.errors import NumbaExperimentalFeatureWarning
+
+warnings.filterwarnings("ignore", category=NumbaExperimentalFeatureWarning)
 
 
 # derive les variables d'état :
-def f_p(etat, CONST, c, grad_c_2, grad_c):
+@njit
+def func(etat, c, grad_c_2, grad_c):
     x, y, z, px, py, pz, _, _, _, _ = etat
 
     d_etat = np.ones_like(etat)*(-1)
@@ -15,46 +23,47 @@ def f_p(etat, CONST, c, grad_c_2, grad_c):
     d_etat[1] = 2 * py # dq_y/ds = 2p_y
     d_etat[2] = 2 * pz # dq_z/ds = 2p_z
 
-    d_etat[3] = CONST[4]**2 * grad_c_2[0](x, y, z, CONST, c) # dp_x/ds = w2 * grad(c^{-2})_x
-    d_etat[4] = CONST[4]**2 * grad_c_2[1](x, y, z, CONST, c) # dp_y/ds = w2 * grad(c^{-2})_y
-    d_etat[5] = CONST[4]**2 * grad_c_2[2](x, y, z, CONST, c) # dp_z/ds = w2 * grad(c^{-2})_z
+    d_etat[3] = CONST[4]**2 * grad_c_2[0](x, y, z) # dp_x/ds = w2 * grad(c^{-2})_x
+    d_etat[4] = CONST[4]**2 * grad_c_2[1](x, y, z) # dp_y/ds = w2 * grad(c^{-2})_y
+    d_etat[5] = CONST[4]**2 * grad_c_2[2](x, y, z) # dp_z/ds = w2 * grad(c^{-2})_z
 
-    d_etat[6] = 2 * CONST[4]**2 * (c(x, y, z))**(-2) # dt/ds = 2w c^{-2}
+    d_etat[6] = 2 * CONST[4] * (c(x, y, z))**(-2) # dt/ds = 2w c^{-2}
 
     if (np.linalg.norm(np.array([px, py])) > CONST[7]):
-        d_etat[7] = ((2 * c(x, y, z)**-2) * pz * (py * grad_c[0](x, y, z, CONST, c) - px * grad_c[1](x, y, z, CONST, c))
+        d_etat[7] = ((2 * c(x, y, z)**-2) * pz * (py * grad_c[0](x, y, z) - px * grad_c[1](x, y, z))
                         / (px**2 + py**2)) # alpha1_dot
     else:
-        print(f"CAS LIMITE EN ALPHA ATTEINT")
+        #print(f"CAS LIMITE EN ALPHA1 ATTEINT")
         d_etat[7] = 0 # cas limite
 
     if (np.linalg.norm(np.array([py, pz])) > CONST[7]):
-        d_etat[8] = ((2 * c(x, y, z)**-2) * px * (pz * grad_c[1](x, y, z, CONST, c) - py * grad_c[2](x, y, z, CONST, c))
+        d_etat[8] = ((2 * c(x, y, z)**-2) * px * (pz * grad_c[1](x, y, z) - py * grad_c[2](x, y, z))
                     / (py**2 + pz**2)) # alpha2_dot
     else:
-        print(f"CAS LIMITE EN ALPHA ATTEINT")
+        #print(f"CAS LIMITE EN ALPHA2 ATTEINT")
         d_etat[8] = 0 # cas limite
 
     if (np.linalg.norm(np.array([pz, px])) > CONST[7]):
-        d_etat[9] = ((2 * c(x, y, z)**-2) * py * (px * grad_c[2](x, y, z, CONST, c) - pz * grad_c[0](x, y, z, CONST, c))
+        d_etat[9] = ((2 * c(x, y, z)**-2) * py * (px * grad_c[2](x, y, z) - pz * grad_c[0](x, y, z))
                     / (pz**2 + px**2)) # alpha3_dot
     else:
-        print(f"CAS LIMITE EN ALPHA ATTEINT")
+        #print(f"CAS LIMITE EN ALPHA3 ATTEINT")
         d_etat[9] = 0 # cas limite
     return d_etat
 
-# renvoie l'état à l'étape d'après
-def Runge_Kutta_etape(etat, func, CONST, c, grad_c_2, grad_c):
-    
 
-    k1 = func(etat                  , CONST, c, grad_c_2, grad_c)
-    k2 = func(etat + k1 * CONST[0]/2, CONST, c, grad_c_2, grad_c)
-    k3 = func(etat + k2 * CONST[0]/2, CONST, c, grad_c_2, grad_c)
-    k4 = func(etat + k3 * CONST[0]  , CONST, c, grad_c_2, grad_c)
+# renvoie l'état à l'étape d'après
+@njit
+def Runge_Kutta_etape(etat, c, grad_c_2, grad_c):
+    k1 = func(etat                  , c, grad_c_2, grad_c)
+    k2 = func(etat + k1 * CONST[0]/2, c, grad_c_2, grad_c)
+    k3 = func(etat + k2 * CONST[0]/2, c, grad_c_2, grad_c)
+    k4 = func(etat + k3 * CONST[0]  , c, grad_c_2, grad_c)
     
     return etat + (k1 + 2*k2 + 2*k3 + k4) * CONST[0] / 6
 
 # renvoie la BCR (t, e1, e2)
+@njit
 def bcr(etat, c, w):
     x, y, z, px, py, pz, _, a1, a2, a3 = etat
     racine1 = np.linalg.norm(np.array([px, py]))
@@ -111,8 +120,6 @@ def bcr(etat, c, w):
 
 # CI = [nb_rayon, X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 (de taille nb_rayon), 
 #       CONST, c, grad_c_2, grad_c, id_thread, M0, A0, debug]
-
-
 def main(CI, queue):
     nb_etape_max = round(CI[7][5]/CI[7][0]) # S_SPAN/ds, nombre d'étape de simulation
                                             # du modèle
@@ -135,10 +142,10 @@ def main(CI, queue):
         
 
         for i in range(1, nb_etape_max):
-            res = Runge_Kutta_etape(etat, f_p, CI[7], CI[8], CI[9], CI[10])
+            res = Runge_Kutta_etape(etat, CI[8], CI[9], CI[10])
             if res[2] > 0:
                 break # on arrete la simulation à la surface
-            if res[2] < -10000:
+            if res[2] < -5000:
                 break # On n'a pas de c pertinant plus profond 
             
             etat = res.copy()
@@ -177,6 +184,7 @@ if __name__ == "__main__":
     with open("data/data", "x") as data:
         for _ in range(len(P)):
             Etat = queue.get()
+            #print(Etat)
             for Etat_ray in Etat:
                 for etat in Etat_ray:
                     data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z

@@ -174,11 +174,14 @@ def main(CI):
             data.write(f'{etat[6]} ')                     # temps
             data.write(f'{CI[13]} ') #Amplitude initial
             data.write(f'{etat[15]} ') #Sigma initial
+
             t, e1, e2 = bcr(etat, CI[8], CI[7][4])
+
+            data.write(f'{False}')
             data.write(';')
 
 
-            
+            lam_moyen_prev = (CI[12][0,0] + CI[12][1,1])/2
             for i in range(1, nb_etape_max):
                 res = Runge_Kutta_etape(rays[-1], f_p, CI[7], CI[8], CI[9], CI[10], CI)
                 if res[2] > 0:
@@ -198,7 +201,35 @@ def main(CI):
                 data.write(f'{amplitude_decibel} ')         #Decibel 
                 data.write(f'{etat[15]} ')         #Sigma   
 
+                # Caustiques
+                M11 = etat[12]
+                M22 = etat[14]
+
+                sigma = etat[15]
+
+                # Réglage léger : seuil de divergence + saut brusque entre deux points enregistrés
+                SEUIL = 0.5
+                SAUT_MAX = 0.05
+
+                lam_moy = 0.5 * (M11 + M22)
+
+
+                saut = np.zeros_like(lam_moy, dtype=float)
+                saut = np.abs(lam_moy - lam_moyen_prev)
+
+                print(~np.isfinite(lam_moy), (np.abs(lam_moy) > SEUIL), (saut > SAUT_MAX))
+
+                est_suspect = (~np.isfinite(lam_moy)) | (np.abs(lam_moy) > SEUIL) | (saut > SAUT_MAX)
+                data.write(f'{est_suspect} ')
+
+                if est_suspect : 
+                    print("ok")
+                    break
+
+                lam_moyen_prev = lam_moy
+
                 data.write(';')
+
             data.write('\n')
 
 

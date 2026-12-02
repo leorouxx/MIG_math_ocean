@@ -124,21 +124,21 @@ def func(etat, c, grad_c_2, grad_c):
         d_etat[7] = ((2 * c(x, y, z)**-2) * pz * (py * grad_c[0](x, y, z) - px * grad_c[1](x, y, z))
                         / (px**2 + py**2)) # alpha1_dot
     else:
-        print(f"CAS LIMITE EN ALPHA ATTEINT")
+        #print(f"CAS LIMITE EN ALPHA ATTEINT")
         d_etat[7] = 0 # cas limite
 
     if (np.linalg.norm(np.array([py, pz])) > CONST[7]):
         d_etat[8] = ((2 * c(x, y, z)**-2) * px * (pz * grad_c[1](x, y, z) - py * grad_c[2](x, y, z))
                     / (py**2 + pz**2)) # alpha2_dot
     else:
-        print(f"CAS LIMITE EN ALPHA ATTEINT")
+        #print(f"CAS LIMITE EN ALPHA ATTEINT")
         d_etat[8] = 0 # cas limite
 
     if (np.linalg.norm(np.array([pz, px])) > CONST[7]):
         d_etat[9] = ((2 * c(x, y, z)**-2) * py * (px * grad_c[2](x, y, z) - pz * grad_c[0](x, y, z))
                     / (pz**2 + px**2)) # alpha3_dot
     else:
-        print(f"CAS LIMITE EN ALPHA ATTEINT")
+        #print(f"CAS LIMITE EN ALPHA ATTEINT")
         d_etat[9] = 0 # cas limite
 
     t_new,e_1_new,e_2_new = bcr(etat, c, CONST[4])
@@ -156,12 +156,12 @@ def func(etat, c, grad_c_2, grad_c):
 
 # renvoie l'état à l'étape d'après
 @njit
-def Runge_Kutta_etape(etat, c, grad_c_2, grad_c):
+def Runge_Kutta_etape(etat, c, grad_c_2, grad_c, ds):
     k1 = func(etat                          , c, grad_c_2, grad_c)
-    k2 = func(etat.copy() + k1 * CONST[0]/2 , c, grad_c_2, grad_c)
-    k3 = func(etat.copy() + k2 * CONST[0]/2 , c, grad_c_2, grad_c)
-    k4 = func(etat.copy() + k3 * CONST[0]   , c, grad_c_2, grad_c)
-    return etat.copy() + (k1 + 2*k2 + 2*k3 + k4) * CONST[0] / 6
+    k2 = func(etat.copy() + k1 * ds/2 , c, grad_c_2, grad_c)
+    k3 = func(etat.copy() + k2 * ds/2 , c, grad_c_2, grad_c)
+    k4 = func(etat.copy() + k3 * ds   , c, grad_c_2, grad_c)
+    return etat.copy() + (k1 + 2*k2 + 2*k3 + k4) * ds / 6
 
 
 
@@ -188,24 +188,29 @@ def main(CI, queue):
 
         # Enregistrement des CIw
         Etat.append([etat])
-        
+        ds = CONST[0]
 
         
         for i in range(1, nb_etape_max):
-            res = Runge_Kutta_etape(etat, CI[8], CI[9], CI[10])
+            res = Runge_Kutta_etape(etat, CI[8], CI[9], CI[10], ds)
             if res[2] > 0:
                 break # on arrete la simulation à la surface 
             if res[2] < -5000:
                 break # On n'a pas de c pertinant plus profond 
+            # if res[2] > -150:
+            #     ds = CONST[0]/100
+            # else:
+            #     ds = CONST[0]
             
             etat = res.copy()
-
-            etat[16] = (-10/(math.log(10.0)))*etat[14] + 10 * np.log10(c(etat[0], etat[1], etat[2])/ c(CI[1][id_rayon], CI[2][id_rayon], CI[3][id_rayon])) + CI[13]
-            if(i%500 == 0):
-                print(f"Rayon: {id_rayon + 1} au temps {etat[6]} avec une amplitude: {etat[16]} avec un abscisse cruviligne de {etat[15]}")
+            if etat[16] != -1:
+                etat[16] = (-10/(math.log(10.0)))*etat[14] + 10 * np.log10(c(etat[0], etat[1], etat[2])/ c(CI[1][id_rayon], CI[2][id_rayon], CI[3][id_rayon])) + CI[13]
+            #if(i%500 == 0):
+            #    print(f"Rayon: {id_rayon + 1} au temps {etat[6]} avec une amplitude: {etat[16]} avec un abscisse cruviligne de {etat[15]}")
             if(math.isnan(etat[16])):
-                print("Amplitude is Nan")
-                break
+                #print("Amplitude is Nan")
+                etat[16] = -1
+                #break
 
 
             # Enregistrement         
@@ -235,7 +240,7 @@ if __name__ == "__main__":
     for p in P:
         p.start()
 
-    with open("data/data0", "x") as data:
+    with open("data/data1", "w") as data:
         en_cours = 32
         while(en_cours  > 0):
             Etat = queue.get()

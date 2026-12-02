@@ -104,37 +104,59 @@ def afficher_rayons_with_BCR(X,Y,Z, T, E1, E2):
 
     fig.show()
 
-def afficher_rayons(X,Y,Z,A):
+def afficher_rayons(X, Y, Z, A):
     fig = go.Figure()
 
+    # Calcul des bornes globales UNIQUEMENT sur les amplitudes valides (A != -1)
+    all_A = np.concatenate([np.asarray(a, dtype=float) for a in A])
+    valid_global = all_A[(all_A != -1) & np.isfinite(all_A)]
+    c_min = float(np.min(valid_global)) if len(valid_global) > 0 else 0.0
+    c_max = float(np.max(valid_global)) if len(valid_global) > 0 else 1.0
+
     for i in tqdm(range(len(X))):
-        X_ray = X[i]
-        Y_ray = Y[i]
-        Z_ray = Z[i]
-        A_ray = A[i]
-        c_min = np.min(A[i])
-        c_max = np.max(A[i])
+        X_ray = np.asarray(X[i], dtype=float)
+        Y_ray = np.asarray(Y[i], dtype=float)
+        Z_ray = np.asarray(Z[i], dtype=float)
+        A_ray = np.asarray(A[i], dtype=float)
 
-        # Plot points
-        fig.add_trace(go.Scatter3d(
-            x=X_ray,
-            y=Y_ray,
-            z=Z_ray,
-            mode='markers',
-            marker=dict(
-                size=5,
-                color=A_ray,         # Valeurs d'amplitude
-                colorscale='Hot',     # Palette (ex: 'Viridis', 'Jet', 'Plasma', 'Hot')
-                cmin=c_min,               # Borne min commune à tous les rayons
-                cmax=c_max,               # Borne max commune à tous les rayons
-                colorbar=dict(title="Amplitude") if i == 0 else None, # Une seule barre de légende
-                showscale=(i == 0)        # Affiche l'échelle uniquement pour le 1er rayon
-            ),
-            showlegend=False
-        ))
+        # Masques : points normaux vs points où amplitude == -1
+        mask_valide = (A_ray != -1) & np.isfinite(A_ray)
+        mask_moins1 = (A_ray == -1)
 
+        # 1. Tracé des points normaux (palette 'Hot')
+        if np.any(mask_valide):
+            fig.add_trace(go.Scatter3d(
+                x=X_ray[mask_valide],
+                y=Y_ray[mask_valide],
+                z=Z_ray[mask_valide],
+                mode='markers',
+                marker=dict(
+                    size=2,
+                    color=A_ray[mask_valide],
+                    colorscale='Hot',
+                    cmin=c_min,
+                    cmax=c_max,
+                    colorbar=dict(title="Amplitude") if i == 0 else None,
+                    showscale=(i == 0)
+                ),
+                showlegend=False
+            ))
 
-    # Layout
+        #2. Tracé des points où A == -1 dans une couleur franche (ex: cyan ou bleu)
+        if np.any(mask_moins1):
+            fig.add_trace(go.Scatter3d(
+                x=X_ray[mask_moins1],
+                y=Y_ray[mask_moins1],
+                z=Z_ray[mask_moins1],
+                mode='markers',
+                name="Amplitude = -1",
+                marker=dict(
+                    size=2,              # Légèrement plus gros pour bien les repérer
+                    color='brown'         # Couleur bien contrastée avec 'Hot' (noir/rouge/jaune)
+                ),
+                showlegend=(i == 0)      # Une seule entrée dans la légende
+            ))
+
     fig.update_layout(
         scene=dict(
             xaxis_title='X',
@@ -238,4 +260,4 @@ def lecture(file, pas_lecture = 1):
     afficher_amplitude_dB(A, sigma)
 
 # compiler_fichiers(32)
-lecture("data/data0", pas_lecture=50)
+lecture("data/data1", pas_lecture=1)

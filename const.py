@@ -1,26 +1,27 @@
 from numba import njit
 import numpy as np
-from profil_celerite import  c_interp
+from profil_celerite import c_nb
 
 # DÉFINITION DES CONSTANTES
 
 CONST = np.array([
-    1e-5, # ds 
-    1e-6, # dx 
-    1e-6, # dy 
-    1e-6, # dz data/data0
-    5e4, # w  
+    1e-3, # ds 
+    1e-4, # dx 
+    1e-4, # dy 
+    1e-4, # dz data/data0
+    6e4, # w  
 
-    0.5, # S_SPAN
-    10, # PAS_ENREGISTRE
+    100, # S_SPAN
+    500, # PAS_ENREGISTRE
 
     1e-10, # norm_p_min
-    1e-6  # epsilon
+    1e-4  # epsilon
 ], dtype=np.float64)
 
 @njit
 def c(x,y,z):
-    return c_interp(-z)
+    #return 1520 * (1 - 1e-4*z)**-2
+    return c_nb(-z)
 
 @njit
 def grad_c_2_x(x, y, z):

@@ -1,7 +1,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from profil_celerite import c
-import pandas as pd
 
 """
 Attention à bien se placer dans le dossier qui contient profil_celerite.py et profil_krigeage.npz.

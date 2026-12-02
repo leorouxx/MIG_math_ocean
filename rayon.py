@@ -151,6 +151,7 @@ def func(etat, c, grad_c_2, grad_c):
 
     d_etat[14] = (2 * CONST[4])*(M_11 + M_22) # df/ds = 2*w*tr(M)
     d_etat[15] = 2*CONST[4]/c(x,y,z)
+    d_etat[16] = 0 # Ne pas toucher
 
     return d_etat
 
@@ -211,8 +212,6 @@ def main(CI, queue):
                 #print("Amplitude is Nan")
                 etat[16] = -1
                 #break
-
-
             # Enregistrement         
             if i % CI[7][6] == 0:    
                 Etat[enregistrement_id].append(etat)

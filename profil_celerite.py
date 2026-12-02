@@ -67,6 +67,8 @@ def c_array(z, zk, coef):
 
 @njit
 def c_nb(z):
+    
     """Scalaire uniquement, pour tes fonctions @njit."""
+    #return 1500
     return c_core(z, ZK, COEF)
 

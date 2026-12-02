@@ -5,14 +5,14 @@ from profil_celerite import c_nb
 # DÉFINITION DES CONSTANTES
 
 CONST = np.array([
-    1e-3, # ds 
+    5e-4, # ds 
     1e-4, # dx 
     1e-4, # dy 
     1e-4, # dz data/data0
     6e4, # w  
 
-    100, # S_SPAN
-    500, # PAS_ENREGISTRE
+    500, # S_SPAN
+    100, # PAS_ENREGISTRE
 
     1e-10, # norm_p_min
     1e-4  # epsilon

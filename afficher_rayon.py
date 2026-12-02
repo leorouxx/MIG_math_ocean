@@ -111,7 +111,7 @@ def afficher_rayons(X, Y, Z, A):
     all_A = np.concatenate([np.asarray(a, dtype=float) for a in A])
     valid_global = all_A[(all_A != -1) & np.isfinite(all_A)]
     c_min = float(np.min(valid_global)) if len(valid_global) > 0 else 0.0
-    c_max = float(np.max(valid_global)) if len(valid_global) > 0 else 1.0
+    c_max = float(np.max(valid_global)) if len(valid_global) > 0 and np.max(valid_global)< 200 else 120.0
 
     for i in tqdm(range(len(X))):
         X_ray = np.asarray(X[i], dtype=float)
@@ -131,7 +131,7 @@ def afficher_rayons(X, Y, Z, A):
                 z=Z_ray[mask_valide],
                 mode='markers',
                 marker=dict(
-                    size=2,
+                    size=1,
                     color=A_ray[mask_valide],
                     colorscale='Hot',
                     cmin=c_min,
@@ -151,8 +151,8 @@ def afficher_rayons(X, Y, Z, A):
                 mode='markers',
                 name="Amplitude = -1",
                 marker=dict(
-                    size=2,              # Légèrement plus gros pour bien les repérer
-                    color='brown'         # Couleur bien contrastée avec 'Hot' (noir/rouge/jaune)
+                    size=1,              # Légèrement plus gros pour bien les repérer
+                    color='cyan'         # Couleur bien contrastée avec 'Hot' (noir/rouge/jaune)
                 ),
                 showlegend=(i == 0)      # Une seule entrée dans la légende
             ))
@@ -220,6 +220,29 @@ def compiler_fichiers(nb_fichiers):
                     output.write(l)
 
 
+
+def tracer_profondeur(Z,T):
+    plt.figure(figsize=(10, 5))
+
+    for i in range(len(Z)):
+        Z_ray = np.asarray(Z[i], dtype=float)
+        T_ray = np.asarray(T[i], dtype=float)
+
+        # Conversion en décibels (référence = amplitude initiale du rayon ou 1.0)
+        # Filtrage des valeurs valides et sigma > 0 (indispensable pour l'axe log)
+        
+        plt.plot(T_ray, Z_ray, linewidth=1.8, label=f"Rayon {i+1}")
+
+    plt.xlabel(r"Temps")
+    plt.ylabel("Profondeur")
+    plt.title(r"Profondeur du rayon en fonction du temps")
+    plt.grid(True, which="both", linestyle="--", alpha=0.6)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+
+
+
 def lecture(file, pas_lecture = 1):
     with open(file, "r") as data:
         X = []
@@ -257,7 +280,8 @@ def lecture(file, pas_lecture = 1):
 
     #print(len(X[0]), len(Y[1]), len(Z[2]), len(A[0]))
     afficher_rayons(X,Y,Z,A)
-    afficher_amplitude_dB(A, sigma)
+    #afficher_amplitude_dB(A, sigma)
+    tracer_profondeur(Z,Temps)
 
 # compiler_fichiers(32)
 lecture("data/data1", pas_lecture=1)

@@ -128,7 +128,7 @@ def front_d_onde(X,Y,Z,Temps, t):
             [Z[i][indices[i]] for i in range(len(indices))])
 
 
-def afficher_rayons_front_onde(X,Y,Z, Temps, nb_front, pas_rayon=10):
+def afficher_rayons_front_onde(X,Y,Z, Temps, nb_front, pas_rayon=1):
     fig = go.Figure()
     t_max_poss = max([Temps[i][-1] for i in range(len(Temps))])
 
@@ -229,12 +229,16 @@ def lecture(file, pas_lecture = 1, nb_front = 4):
         Y = [] 
         Z = []
         Temps = [] 
+        Id_rayon = []
+
         for line in data.readlines():
-            points = line.split(";")[:-1] 
+            id_ray, reste = line.split('|')
+            points = reste.split(";")[:-1] 
             X_ray = []
             Y_ray = []
             Z_ray = []
             Temps_ray = []
+            Id_rayon.append(int(id_ray))
             
             for i in range(0, len(points), pas_lecture):
                 x, y, z, temps = points[i].split(" ")
@@ -250,7 +254,17 @@ def lecture(file, pas_lecture = 1, nb_front = 4):
             Temps.append(Temps_ray)
 
     print(len(X[0]), len(Y[1]), len(Z[2]))
+
+
+    zipped = list(zip(Id_rayon, X, Y, Z, Temps))
+    zipped.sort(key= lambda a : a[0])
+    X = [x for i,x,y,z,t in zipped]
+    Y = [y for i,x,y,z,t in zipped]
+    Z = [z for i,x,y,z,t in zipped]
+    Temps = [t for i,x,y,z,t in zipped]
+
+
     afficher_rayons_front_onde(X,Y,Z, Temps, nb_front)
 
 # compiler_fichiers(32)
-lecture("data/data1", 20)
+lecture("data/data1", 30)

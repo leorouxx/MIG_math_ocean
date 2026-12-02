@@ -54,13 +54,13 @@ def func(etat, c, grad_c_2, grad_c):
 
 # renvoie l'état à l'étape d'après
 @njit
-def Runge_Kutta_etape(etat, c, grad_c_2, grad_c):
+def Runge_Kutta_etape(etat, c, grad_c_2, grad_c, ds):
     k1 = func(etat                  , c, grad_c_2, grad_c)
-    k2 = func(etat + k1 * CONST[0]/2, c, grad_c_2, grad_c)
-    k3 = func(etat + k2 * CONST[0]/2, c, grad_c_2, grad_c)
-    k4 = func(etat + k3 * CONST[0]  , c, grad_c_2, grad_c)
+    k2 = func(etat + k1 * ds/2, c, grad_c_2, grad_c)
+    k3 = func(etat + k2 * ds/2, c, grad_c_2, grad_c)
+    k4 = func(etat + k3 * ds  , c, grad_c_2, grad_c)
     
-    return etat + (k1 + 2*k2 + 2*k3 + k4) * CONST[0] / 6
+    return etat + (k1 + 2*k2 + 2*k3 + k4) * ds / 6
 
 # renvoie la BCR (t, e1, e2)
 @njit
@@ -119,7 +119,7 @@ def bcr(etat, c, w):
 
 
 # CI = [nb_rayon, X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 (de taille nb_rayon), 
-#       CONST, c, grad_c_2, grad_c, id_thread, M0, A0, debug]
+#       CONST, c, grad_c_2, grad_c, id_thread, M0, A0, debug, Id_rayon]
 def main(CI, queue):
     nb_etape_max = round(CI[7][5]/CI[7][0]) # S_SPAN/ds, nombre d'étape de simulation
                                             # du modèle
@@ -137,29 +137,27 @@ def main(CI, queue):
         
         
         # Enregistrement des CI
-        Etat.append([etat])                  # temps
-        if CI[14]: #if debug
-            t, e1, e2 = bcr(etat, CI[8], CI[7][4])
-            Bcr.append([(t,e1,e2)])
-        
+        Etat.append((CI[15][id_rayon], [etat]))                  # temps
+        ds = CONST[0]
 
         for i in range(1, nb_etape_max):
-            res = Runge_Kutta_etape(etat, CI[8], CI[9], CI[10])
+            res = Runge_Kutta_etape(etat, CI[8], CI[9], CI[10], ds)
             if res[2] > 0:
                 break # on arrete la simulation à la surface
             if res[2] < -5000:
                 break # On n'a pas de c pertinant plus profond 
-            
+            if res[2] >-150:
+                ds = CONST[0]/100
+            else:
+                ds = CONST[0]
+               
             etat = res.copy()
-            t, e1, e2 = bcr(etat, CI[8], CI[7][4])
 
 
             # Enregistrement     
             if i%CI[7][6] == 0:    
-                Etat[enregistrement_id].append(etat)                  
-                if CI[14]: #if debug
-                    t, e1, e2 = bcr(etat, CI[8], CI[7][4])
-                    Bcr[enregistrement_id].append((t,e1,e2))
+                Etat[enregistrement_id][1].append(etat)                  
+
 
         enregistrement_id = enregistrement_id + 1
 
@@ -192,7 +190,7 @@ if __name__ == "__main__":
     for p in P:
         p.start()
 
-    with open("data/data1", "x") as data:
+    with open("data/data1", "w") as data:
         en_cours = 32
         while(en_cours  > 0):
             Etat = queue.get()
@@ -200,7 +198,8 @@ if __name__ == "__main__":
                 en_cours = en_cours-1
             else:
                 #print(Etat)
-                for Etat_ray in Etat:
+                for id_ray, Etat_ray in Etat:
+                    data.write(f'{id_ray}|')
                     for etat in Etat_ray:
                         data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
                         data.write(f'{etat[6]}')                      # temps

@@ -1,14 +1,14 @@
 from numba import njit
 import numpy as np
-from profil_celerite import  c_interp
+from profil_celerite import  c_nb
 
 # DÉFINITION DES CONSTANTES
 
 CONST = np.array([
     1e-3, # ds 
-    1e-8, # dx 
-    1e-8, # dy 
-    1e-8, # dz 
+    1e-6, # dx 
+    1e-6, # dy 
+    1e-6, # dz 
     6e4, # w  
 
     100, # S_SPAN
@@ -19,7 +19,7 @@ CONST = np.array([
 
 @njit
 def c(x,y,z):
-    return c_interp(-z)
+    return c_nb(-z)
 
 @njit
 def grad_c_2_x(x, y, z):

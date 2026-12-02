@@ -4,6 +4,89 @@ from conditions_initiales import CI
 import sys
 import time 
 import math
+import matplotlib.pyplot as plt
+import atexit
+
+import plotly.graph_objects as go
+from plotly.colors import qualitative
+# ________________________________________________________________________________________________________________________________
+
+# --- Paramètres du tracé des valeurs propres de M (caustiques) ---
+SEUIL_CAUSTIQUE = -50.0   # si lam_min passe sous ce seuil, on déclare une caustique
+YMIN, YMAX = -60, 5       # fenêtre verticale du graphe
+
+# Stockage global, rempli dans main() : une entrée par rayon
+# VP_RAYONS[id_rayon] = {'sigma': [...], 'lam_min': [...], 'lam_max': [...],
+#                        'caustique': (sigma, lam_min) ou None}
+# Défini ici, au niveau du module, pour ne pas être réinitialisé à chaque pas de RK4
+VP_RAYONS = {}
+
+
+def tracer_valeurs_propres():
+    """Trace lam_min(sigma) et lam_max(sigma) pour tous les rayons simulés (Plotly)."""
+    fig = go.Figure()
+    palette = qualitative.Plotly   # liste de couleurs, réutilisée en boucle s'il y a plus de rayons que de couleurs
+
+    for id_rayon, donnees in VP_RAYONS.items():
+        sigma = np.array(donnees['sigma'])
+        lam_min = np.array(donnees['lam_min'])
+        lam_max = np.array(donnees['lam_max'])
+
+        # On retire les points non finis : le RK4 peut diverger (inf ou nan) près de la caustique
+        ok = np.isfinite(sigma) & np.isfinite(lam_min) & np.isfinite(lam_max)
+        sigma, lam_min, lam_max = sigma[ok], lam_min[ok], lam_max[ok]
+        if len(sigma) == 0:
+            continue
+
+        # Une couleur par rayon : on revient au début de la palette avec le modulo
+        couleur = palette[id_rayon % len(palette)]
+        groupe = f'rayon{id_rayon}'   # legendgroup : cliquer sur la légende cache/montre lam_min ET lam_max ensemble
+
+        # Trait plein : lam_min, c'est lui qui part vers -inf à la caustique
+        fig.add_trace(go.Scatter(
+            x=sigma, y=lam_min, mode='lines',
+            name=f'rayon {id_rayon + 1}',
+            line=dict(color=couleur),
+            legendgroup=groupe,
+            hovertemplate='σ = %{x:.4g}<br>λ_min = %{y:.4g}<extra>rayon ' + str(id_rayon + 1) + '</extra>',
+        ))
+
+        # Pointillés : lam_max, même couleur, semi-transparent, sans entrée de légende propre
+        fig.add_trace(go.Scatter(
+            x=sigma, y=lam_max, mode='lines',
+            name=f'rayon {id_rayon + 1} (λ_max)',
+            line=dict(color=couleur, dash='dash', width=1),
+            opacity=0.5,
+            legendgroup=groupe,
+            showlegend=False,   # la légende ne montre que lam_min, mais le clic agit sur les deux (legendgroup)
+            hovertemplate='σ = %{x:.4g}<br>λ_max = %{y:.4g}<extra>rayon ' + str(id_rayon + 1) + '</extra>',
+        ))
+
+        # Marqueur à l'endroit où le seuil de caustique a été franchi
+        if donnees['caustique'] is not None:
+            sigma_c, lam_c = donnees['caustique']
+            fig.add_trace(go.Scatter(
+                x=[sigma_c], y=[lam_c], mode='markers',
+                marker=dict(color=couleur, size=9, symbol='circle'),
+                legendgroup=groupe,
+                showlegend=False,
+                hovertemplate='caustique<br>σ = %{x:.4g}<br>λ_min = %{y:.4g}<extra></extra>',
+            ))
+
+    # Ligne horizontale à 0 : en dessous, la section du faisceau est en train de converger
+    fig.add_hline(y=0, line=dict(color='black', width=0.5))
+
+    fig.update_layout(
+        title='Valeurs propres de M(σ) (plein : λ<sub>min</sub>, pointillés : λ<sub>max</sub>)',
+        xaxis_title='abscisse curviligne σ',
+        yaxis_title='valeurs propres de M',
+        yaxis=dict(range=[YMIN, YMAX]),   # on fixe la fenêtre, sinon l'échelle est écrasée par la divergence
+        template='plotly_white',
+        legend=dict(title='Rayons'),
+    )
+    fig.show()   # ouvre le graphe dans le navigateur (ou en ligne dans un notebook)
+    # ____________________________________________________________________________________________________________________________________
+
 
 # renvoie la BCR (t, e1, e2)
 def bcr(etat, c, w):
@@ -222,7 +305,7 @@ def main(CI):
                 # SEUIL = 2
                 # SAUT_MAX = 0.02
                 
-                # lam_moy = 0.5 * (M11 + M22)  #problème entre M et M-1 ???
+                # lam_moy = 0.5 * (M11 + M22)/(M11*M22-M21**2)  #problème entre M et M-1 ???
 
 
                 # saut = np.zeros_like(lam_moy, dtype=float)
@@ -230,23 +313,110 @@ def main(CI):
 
                 # est_suspect = (~np.isfinite(lam_moy)) | (np.abs(lam_moy) > SEUIL) | (saut > SAUT_MAX)
 
-                # if i%1000 ==0:
-                #     print(etat[16])
-                # data.write(f'{etat[16]} ') # log(detJacobienne)
-                # data.write(f'{int(0)}')
+                if i%1000 ==0:
+                    print(etat[16])
+                data.write(f'{etat[16]} ') # log(detJacobienne)
+                data.write(f'{int(0)}')
 
                 # if est_suspect : 
                 #     print(lam_moy, M11 * M22 - M12**2)
                 #     break
 
                 # lam_moyen_prev = lam_moy
-                
+                # ===================== Caustiques =====================
+                # Valeurs propres de M (symétrique 2x2) le long de chaque rayon
 
+                
+                # SEUIL_CAUSTIQUE = - 50.0   # lambda_min en dessous => on considère qu'on est à la caustique
+                # YMIN, YMAX = -60, 5       # fenêtre d'affichage du graphe
+
+                # if 'VP_RAYONS' not in globals():
+                #     VP_RAYONS = {}
+
+                #     def _trace_valeurs_propres():
+                #         fig, ax = plt.subplots(figsize=(10, 6))
+                #         for idr, d in VP_RAYONS.items():
+                #             s = np.array(d['sigma'])
+                #             l_min = np.array(d['lam_min'])
+                #             l_max = np.array(d['lam_max'])
+                #             ok = np.isfinite(s) & np.isfinite(l_min) & np.isfinite(l_max)
+                #             s, l_min, l_max = s[ok], l_min[ok], l_max[ok]
+                #             if len(s) == 0:
+                #                 continue
+                #             line, = ax.plot(s, l_min, label=f'rayon {idr+1}')            # λ_min -> -inf
+                #             ax.plot(s, l_max, '--', color=line.get_color(), alpha=0.5)   # λ_max en pointillés
+                #             if d['caustique'] is not None:
+                #                 ax.plot(d['caustique'][0], d['caustique'][1], 'o',
+                #                         color=line.get_color())
+                #         ax.axhline(0, color='k', lw=0.5)
+                #         ax.set_ylim(YMIN, YMAX)
+                #         ax.set_xlabel(r'abscisse curviligne $\sigma$')
+                #         ax.set_ylabel(r'valeurs propres de $M$')
+                #         ax.set_title(r'Évolution des valeurs propres de $M(\sigma)$ (trait plein : $\lambda_{min}$, pointillés : $\lambda_{max}$)')
+                #         ax.grid(True, alpha=0.3)
+                #         ax.legend(fontsize=8, ncol=2)
+                #         plt.tight_layout()
+                #         plt.show()
+
+                #     atexit.register(_trace_valeurs_propres)
+
+                # d = VP_RAYONS.setdefault(id_rayon, {'sigma': [], 'lam_min': [], 'lam_max': [], 'caustique': None})
+
+                # M11 = etat[10]
+                # M12 = etat[11]
+                # M22 = etat[13]
+                # sigma = etat[15]
+
+                # # valeurs propres d'une matrice symétrique 2x2 (formule exacte)
+                # moy = 0.5 * (M11 + M22)
+                # ray = np.sqrt((0.5 * (M11 - M22))**2 + M12**2)
+                # lam_min = moy - ray
+                # lam_max = moy + ray
+
+                # d['sigma'].append(sigma)
+                # d['lam_min'].append(lam_min)
+                # d['lam_max'].append(lam_max)
+
+                # # détection de la première caustique sur ce rayon
+                # if d['caustique'] is None and lam_min < SEUIL_CAUSTIQUE:
+                #     d['caustique'] = (sigma, lam_min)
+                #     print(f"Rayon {id_rayon+1} : caustique détectée à sigma = {sigma:.4g} (lambda_min = {lam_min:.3g})")
+                # # ======================================================
+                
+# ______________________________________________________________________________________________
+===================== Caustiques =====================
+                Même lecture que dans f_p : M11 = etat[10], M12 = etat[11], M22 = etat[13], sigma = etat[15]
+                M11 = etat[10]
+                M12 = etat[11]   # M est symétrique, donc M12 = M21 (d_etat[11] et d_etat[12] sont identiques)
+                M22 = etat[13]
+                sigma = etat[15]
+
+                Valeurs propres d'une matrice symétrique 2x2 : formule exacte, pas besoin de np.linalg.eigh
+                  lambda = (M11 + M22)/2  ±  sqrt( ((M11 - M22)/2)^2 + M12^2 )
+                Le terme sous la racine est toujours >= 0, donc les valeurs propres sont réelles
+                moyenne = 0.5 * (M11 + M22)
+                demi_ecart = np.sqrt((0.5 * (M11 - M22))**2 + M12**2)
+                lam_min = moyenne - demi_ecart   # c'est elle qui plonge vers -inf quand det J -> 0
+                lam_max = moyenne + demi_ecart
+
+                # On range les valeurs dans l'entrée du rayon courant ;
+                # setdefault crée l'entrée vide au premier passage, puis la renvoie telle quelle ensuite
+                donnees = VP_RAYONS.setdefault(id_rayon, {'sigma': [], 'lam_min': [], 'lam_max': [], 'caustique': None})
+                donnees['sigma'].append(sigma)
+                donnees['lam_min'].append(lam_min)
+                donnees['lam_max'].append(lam_max)
+
+                # Détection de la première caustique du rayon : lam_min -> -inf
+                # (la condition 'is None' garantit qu'on ne la signale qu'une seule fois par rayon)
+                if donnees['caustique'] is None and lam_min < SEUIL_CAUSTIQUE:
+                    donnees['caustique'] = (sigma, lam_min)
+                    print(f"Rayon {id_rayon + 1} : caustique à sigma = {sigma:.4g} (lam_min = {lam_min:.3g})")
+                    # break   # <-- à décommenter pour arrêter le rayon à la caustique (après, le RK4 n'a plus de sens physique)
+                # ======================================================
+# ______________________________________________________________________________________________
                 data.write(';')
 
-            data.write('\n')
-
-
+#             data.write('\n')
 
 
 if __name__ == "__main__":
@@ -256,4 +426,5 @@ if __name__ == "__main__":
 
 
     print(f'Durée : {fin-debut:.3}s')
+    tracer_valeurs_propres()   # <-- ajout : le tracé se fait une fois la simulation terminée
 

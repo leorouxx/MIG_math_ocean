@@ -1,6 +1,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import plotly.graph_objects as go
+from tqdm import tqdm
 
 
 class Ray : 
@@ -17,9 +18,9 @@ def read_data(path):
         Rays = file.read().splitlines()
 
     Data_rays = []
-
-    for ray in Rays:
-        data = ray.split(";")[:-1]
+    print("Traitement des rayons :")
+    for ray in tqdm(Rays):
+        data = ray.split(";")[:-10]
 
         Q = np.empty((len(data), 3))
         T = []
@@ -29,20 +30,19 @@ def read_data(path):
         Cm = []
 
         for i, step in enumerate(data):
-            val = step.split()
-            print(len(val))
+            x, y, z, temps, amplitude, sigma, logJ, cm  = step.split(' ')
 
             Q[i, :] = np.array([
-                float(val[0]),
-                float(val[1]),
-                float(val[2])
+                float(x),
+                float(y),
+                float(z)
             ])
 
-            T.append(float(val[3]))
-            A.append(float(val[4]))
-            Sigma.append(float(val[5]))
-            Log_det_J.append(float(val[6]))
-            Cm.append(int(val[7]) == 1)
+            T.append(float(temps))
+            A.append(float(amplitude))
+            Sigma.append(float(sigma))
+            Log_det_J.append(float(logJ))
+            Cm.append(int(cm) == 1)
 
         Data_rays.append(
             Ray(Q, np.array(T), np.array(A),
@@ -87,18 +87,23 @@ if __name__ == "__main__":
     fig.show()
 
     fig = go.Figure()
-        
 
+    print("Plot des rayons")
+    for i, ray in tqdm(enumerate(L)):
+        fig.add_trace(go.Scatter(
+            x=ray.Sigma,
+            y=ray.Log_det_J,
+            mode="lines",
+            name=f"Ray {i}"
+        ))
 
-    # Layout
     fig.update_layout(
-        scene=dict(
-            xaxis_title='X',
-            yaxis_title='Y',
-            zaxis_title='Z',
-            aspectmode='manual',
-            aspectratio=dict(x=1, y=1, z=1)
-        )
+        title="Evolution de log_det_J en fonction du temps",
+        xaxis_title="Sigma S",
+        yaxis_title="log_det_J",
+        template="plotly_white"
     )
 
     fig.show()
+
+

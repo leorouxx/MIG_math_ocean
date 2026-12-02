@@ -6,8 +6,6 @@ from scipy.optimize import minimize
 from scipy.stats import norm
 from pathlib import Path
 
-print("here")
-
 # ---------------------------------------------------------------------------
 # 0. Récupération et préparation des données
 # ---------------------------------------------------------------------------
@@ -16,168 +14,168 @@ dir_ctd    = "Sensors_ctd"
 dir_usbl   = "Sensors_usbl"
 dir_fusion = "Sensors_fusion"
 
-# plongees = ["03","14","16"]
-# ctd_data = {
-#     p: pd.read_csv(f"{dir_ctd}/sensors_ctd_data_DEMO-ULYX_2024_PL{p}.csv")
-#     for p in plongees
-# }
-# usbl_data = {
-#     p: pd.read_csv(f"{dir_usbl}/sensors_usbl_vehicle_DEMO-ULYX_2024_PL{p}.csv")
-#     for p in plongees
-# }
-# fusion_data = {
-#     p: pd.read_csv(f"{dir_fusion}/sensors_fusiond_data_DEMO-ULYX_2024_PL{p}.csv")
-#     for p in plongees
-# }
-# print("READ DATA")
-
-# def extraire_profil_profondeur(
-#     df: pd.DataFrame,
-#     colonne_profondeur: str = "depth",
-#     seuil_debut: float = 30.0,
-#     seuil_pic: float = 1000.0,
-#     seuil_fin: float = 500.0,
-#     inclure_ligne_arret: bool = False,
-#     exiger_pic_atteint: bool = True,
-# ) -> pd.DataFrame:
-#     """
-#     Extrait d'un DataFrame la portion partant du premier dépassement de `seuil_debut`,
-#     passant par au moins `seuil_pic`, et s'arrêtant dès que la profondeur passe sous `seuil_fin`
-#     après avoir atteint `seuil_pic`.
-#     """
-#     if colonne_profondeur not in df.columns:
-#         raise ValueError(
-#             f"Colonne '{colonne_profondeur}' introuvable. "
-#             f"Colonnes disponibles : {list(df.columns)}"
-#         )
-
-#     prof = pd.to_numeric(df[colonne_profondeur], errors="coerce")
-
-#     started = False
-#     reached_pic = False
-#     indices_gardes: list = []
-
-#     for idx, val in prof.items():
-#         if pd.isna(val):
-#             if started:
-#                 indices_gardes.append(idx)
-#             continue
-
-#         if not started:
-#             if val > seuil_debut:
-#                 started = True
-#             else:
-#                 continue
-
-#         if val >= seuil_pic:
-#             reached_pic = True
-
-#         if reached_pic and val < seuil_fin:
-#             if inclure_ligne_arret:
-#                 indices_gardes.append(idx)
-#             break
-
-#         indices_gardes.append(idx)
-
-#     if exiger_pic_atteint and not reached_pic:
-#         raise ValueError(
-#             f"Le seuil de {seuil_pic} m n'a jamais été atteint après le départ (> {seuil_debut} m)."
-#         )
-
-#     return df.loc[indices_gardes].copy()
-
-# for cle in fusion_data :
-#     fusion_data[cle] = extraire_profil_profondeur(fusion_data[cle],"depth")
-#     # print(len(fusion_data[cle]))
+plongees = ["03","14","16"]
+ctd_data = {
+    p: pd.read_csv(f"{dir_ctd}/sensors_ctd_data_DEMO-ULYX_2024_PL{p}.csv")
+    for p in plongees
+}
+usbl_data = {
+    p: pd.read_csv(f"{dir_usbl}/sensors_usbl_vehicle_DEMO-ULYX_2024_PL{p}.csv")
+    for p in plongees
+}
+fusion_data = {
+    p: pd.read_csv(f"{dir_fusion}/sensors_fusiond_data_DEMO-ULYX_2024_PL{p}.csv")
+    for p in plongees
+}
 
 
+def extraire_profil_profondeur(
+    df: pd.DataFrame,
+    colonne_profondeur: str = "depth",
+    seuil_debut: float = 30.0,
+    seuil_pic: float = 1000.0,
+    seuil_fin: float = 500.0,
+    inclure_ligne_arret: bool = False,
+    exiger_pic_atteint: bool = True,
+) -> pd.DataFrame:
+    """
+    Extrait d'un DataFrame la portion partant du premier dépassement de `seuil_debut`,
+    passant par au moins `seuil_pic`, et s'arrêtant dès que la profondeur passe sous `seuil_fin`
+    après avoir atteint `seuil_pic`.
+    """
+    if colonne_profondeur not in df.columns:
+        raise ValueError(
+            f"Colonne '{colonne_profondeur}' introuvable. "
+            f"Colonnes disponibles : {list(df.columns)}"
+        )
 
-# def preparer_df_sous_echantillonne(
-#     csv_dict: dict[str, pd.DataFrame],
-#     cles: list[str],
-#     nb_pts: int,
-# ) -> pd.DataFrame:
-#     """
-#     Concatène les DataFrames correspondant à `cles` dans `csv_dict`,
-#     trie par `timestamp` croissant, puis sous-échantillonne avec un pas
-#     `len(df) // nb_pts` pour conserver au plus `nb_pts` lignes.
-#     """
-#     if nb_pts <= 0:
-#         raise ValueError("`nb_pts` doit être strictement positif.")
+    prof = pd.to_numeric(df[colonne_profondeur], errors="coerce")
 
-#     dfs = [csv_dict[k] for k in cles if k in csv_dict and csv_dict[k] is not None]
-#     if not dfs:
-#         return pd.DataFrame()
+    started = False
+    reached_pic = False
+    indices_gardes: list = []
 
-#     df = pd.concat(dfs, ignore_index=True)
-#     if df.empty:
-#         return df
+    for idx, val in prof.items():
+        if pd.isna(val):
+            if started:
+                indices_gardes.append(idx)
+            continue
 
-#     df = df.sort_values("timestamp", ascending=True, kind="mergesort").reset_index(drop=True)
+        if not started:
+            if val > seuil_debut:
+                started = True
+            else:
+                continue
 
-#     n = len(df)
-#     if n > nb_pts:
-#         pas = max(1, n // nb_pts)
-#         df = df.iloc[::pas].iloc[:nb_pts].reset_index(drop=True)
+        if val >= seuil_pic:
+            reached_pic = True
 
-#     return df
+        if reached_pic and val < seuil_fin:
+            if inclure_ligne_arret:
+                indices_gardes.append(idx)
+            break
 
-# csv_train = preparer_df_sous_echantillonne(fusion_data,["16"],1000)
-# csv_test = preparer_df_sous_echantillonne(fusion_data,["16"],1000)
+        indices_gardes.append(idx)
 
-# temp_test = csv_test["temperature"]
-# dep_test = csv_test["depth"]
-# lon_test = csv_test["longitude"]
-# lat_test = csv_test["latitude"]
-# cson_test = csv_test["sound_velocity"]
+    if exiger_pic_atteint and not reached_pic:
+        raise ValueError(
+            f"Le seuil de {seuil_pic} m n'a jamais été atteint après le départ (> {seuil_debut} m)."
+        )
 
-# temp_train = csv_train["temperature"]
-# dep_train = csv_train["depth"]
-# lon_train = csv_train["longitude"]
-# lat_train = csv_train["latitude"]
-# cson_train = csv_train["sound_velocity"]
+    return df.loc[indices_gardes].copy()
 
-# print("Préparation des données : OK")
-
-# # ---------------------------------------------------------------------------
-# # 1. Conversion (lon, lat) -> (x, y) en mètres et tri des données 3D
-# # ---------------------------------------------------------------------------
-# def lonlat_to_xy_meters(lon, lat, lon0=None, lat0=None): #origine à la moyenne des longitude/latitude
-#     lon = np.asarray(lon, dtype=float)
-#     lat = np.asarray(lat, dtype=float)
-#     if lon0 is None:
-#         lon0 = float(np.mean(lon))
-#     if lat0 is None:
-#         lat0 = float(np.mean(lat))
-
-#     R_earth = 6_371_000.0
-#     lat0_rad = np.deg2rad(lat0)
-#     x = R_earth * np.cos(lat0_rad) * np.deg2rad(lon - lon0)
-#     y = R_earth * np.deg2rad(lat - lat0)
-#     return x, y, lon0, lat0
+for cle in fusion_data :
+    fusion_data[cle] = extraire_profil_profondeur(fusion_data[cle],"depth")
+    # print(len(fusion_data[cle]))
 
 
-# def make_3d_dataset(lon_vals, lat_vals, z_vals, y_vals_obs, lon0=None, lat0=None): #met x,y,z,valeur_observée dans un dataframe
-#     x_m, y_m, lon0, lat0 = lonlat_to_xy_meters(lon_vals, lat_vals, lon0=lon0, lat0=lat0)
-#     df = pd.DataFrame({
-#         "x": x_m,
-#         "y": y_m,
-#         "z": np.asarray(z_vals, dtype=float),
-#         "val": np.asarray(y_vals_obs, dtype=float),
-#     }).sort_values("z").reset_index(drop=True)
-#     coords = df[["x", "y", "z"]].to_numpy(dtype=float)
-#     vals = df["val"].to_numpy(dtype=float)
-#     return coords, vals, lon0, lat0
+
+def preparer_df_sous_echantillonne(
+    csv_dict: dict[str, pd.DataFrame],
+    cles: list[str],
+    nb_pts: int,
+) -> pd.DataFrame:
+    """
+    Concatène les DataFrames correspondant à `cles` dans `csv_dict`,
+    trie par `timestamp` croissant, puis sous-échantillonne avec un pas
+    `len(df) // nb_pts` pour conserver au plus `nb_pts` lignes.
+    """
+    if nb_pts <= 0:
+        raise ValueError("`nb_pts` doit être strictement positif.")
+
+    dfs = [csv_dict[k] for k in cles if k in csv_dict and csv_dict[k] is not None]
+    if not dfs:
+        return pd.DataFrame()
+
+    df = pd.concat(dfs, ignore_index=True)
+    if df.empty:
+        return df
+
+    df = df.sort_values("timestamp", ascending=True, kind="mergesort").reset_index(drop=True)
+
+    n = len(df)
+    if n > nb_pts:
+        pas = max(1, n // nb_pts)
+        df = df.iloc[::pas].iloc[:nb_pts].reset_index(drop=True)
+
+    return df
+
+csv_train = preparer_df_sous_echantillonne(fusion_data,["16"],1000)
+csv_test = preparer_df_sous_echantillonne(fusion_data,["16"],1000)
+
+temp_test = csv_test["temperature"]
+dep_test = csv_test["depth"]
+lon_test = csv_test["longitude"]
+lat_test = csv_test["latitude"]
+cson_test = csv_test["sound_velocity"]
+
+temp_train = csv_train["temperature"]
+dep_train = csv_train["depth"]
+lon_train = csv_train["longitude"]
+lat_train = csv_train["latitude"]
+cson_train = csv_train["sound_velocity"]
+
+print("Préparation des données : OK")
+
+# ---------------------------------------------------------------------------
+# 1. Conversion (lon, lat) -> (x, y) en mètres et tri des données 3D
+# ---------------------------------------------------------------------------
+def lonlat_to_xy_meters(lon, lat, lon0=None, lat0=None): #origine à la moyenne des longitude/latitude
+    lon = np.asarray(lon, dtype=float)
+    lat = np.asarray(lat, dtype=float)
+    if lon0 is None:
+        lon0 = float(np.mean(lon))
+    if lat0 is None:
+        lat0 = float(np.mean(lat))
+
+    R_earth = 6_371_000.0
+    lat0_rad = np.deg2rad(lat0)
+    x = R_earth * np.cos(lat0_rad) * np.deg2rad(lon - lon0)
+    y = R_earth * np.deg2rad(lat - lat0)
+    return x, y, lon0, lat0
 
 
-# coords_obs, y_obs, lon0, lat0 = make_3d_dataset(
-#     lon_vals=lon_test,
-#     lat_vals=lat_test,
-#     z_vals=dep_test,
-#     y_vals_obs=temp_test,
-# )
+def make_3d_dataset(lon_vals, lat_vals, z_vals, y_vals_obs, lon0=None, lat0=None): #met x,y,z,valeur_observée dans un dataframe
+    x_m, y_m, lon0, lat0 = lonlat_to_xy_meters(lon_vals, lat_vals, lon0=lon0, lat0=lat0)
+    df = pd.DataFrame({
+        "x": x_m,
+        "y": y_m,
+        "z": np.asarray(z_vals, dtype=float),
+        "val": np.asarray(y_vals_obs, dtype=float),
+    }).sort_values("z").reset_index(drop=True)
+    coords = df[["x", "y", "z"]].to_numpy(dtype=float)
+    vals = df["val"].to_numpy(dtype=float)
+    return coords, vals, lon0, lat0
 
-print("here")
+
+coords_obs, y_obs, lon0, lat0 = make_3d_dataset(
+    lon_vals=lon_test,
+    lat_vals=lat_test,
+    z_vals=dep_test,
+    y_vals_obs=temp_test,
+)
+
+
 # ---------------------------------------------------------------------------
 # 2. Covariables X(x, y, z) à dimension constante
 # ---------------------------------------------------------------------------
@@ -188,8 +186,8 @@ def build_design_matrix_3d( #construction de la matrice X
     y_ref: float = 0.0,
     l_xy: float = 300.0,
 ) -> np.ndarray:
-    x = coords[:, 0] - x_ref
-    y = coords[:, 1] - y_ref
+    x = coords[:, 0]
+    y = coords[:, 1]
     z = np.maximum(coords[:, 2], 1.0)
 
     return np.column_stack([
@@ -213,14 +211,15 @@ def matern32_aniso_cov_matrix(
     P1: np.ndarray,
     P2: np.ndarray,
     sigma2: float,
-    l_xy: float,
     l_z: float,
 ) -> np.ndarray:
-    dx = P1[:, 0:1] - P2[:, 0:1].T
-    dy = P1[:, 1:2] - P2[:, 1:2].T
-    dz = P1[:, 2:3] - P2[:, 2:3].T
-    d_xy = np.hypot(dx, dy) #distance euclidienne
-    return sigma2 * matern52_1d(d_xy, l_xy) * matern52_1d(dz, l_z) #produit des deux noyaux de Matérn avec des longueurs caractéristiques différentes
+
+    P1 = P1.reshape((len(P1) ,1,  -1))
+    P2 = P2.reshape((1, len(P1), -1))
+
+    d = np.linalg.norm(P1 - P2, axis=2)
+
+    return sigma2 * matern52_1d(d, l_z) #produit des deux noyaux de Matérn avec des longueurs caractéristiques différentes
 
 
 # ---------------------------------------------------------------------------
@@ -260,7 +259,7 @@ def fit_geostat_model_3d(
         l_z = np.exp(log_params[1])
         tau2 = np.exp(log_params[2])
 
-        Sigma_DD = matern32_aniso_cov_matrix(coords, coords, sigma2=sigma2, l_xy=l_xy, l_z=l_z)
+        Sigma_DD = matern32_aniso_cov_matrix(coords, coords, sigma2=sigma2, l_z=l_z)
         V_DD = Sigma_DD + tau2 * np.eye(n_obs)
 
         try:
@@ -340,7 +339,7 @@ def fit_geostat_model_3d(
     l_z_hat = float(np.exp(best_res.x[1]))
     tau2_hat = float(np.exp(best_res.x[2]))
 
-    Sigma_DD = matern32_aniso_cov_matrix(coords, coords, sigma2=sigma2_hat, l_xy=l_xy, l_z=l_z_hat)
+    Sigma_DD = matern32_aniso_cov_matrix(coords, coords, sigma2=sigma2_hat, l_z=l_z_hat)
     V_DD = Sigma_DD + tau2_hat * np.eye(n_obs)
     c_fac, lower = cho_factor(V_DD, lower=True)
 
@@ -388,7 +387,7 @@ def predict_kriging_3d(model: dict, coords_target: np.ndarray, batch_size: int =
         )
         Sigma_TD = matern32_aniso_cov_matrix(
             P_batch, coords_D,
-            sigma2=model["sigma2"], l_xy=model["l_xy"], l_z=model["l_z"],
+            sigma2=model["sigma2"], l_z=model["l_z"],
         )
         y_pred[start:end] = X_T @ model["beta"] + Sigma_TD @ model["alpha_gls"]
 
@@ -418,7 +417,7 @@ def predict_kriging_3d_single_point(model: dict, target: np.ndarray):
     
     Sigma_TD = matern32_aniso_cov_matrix(
         target, coords_D,
-        sigma2=model["sigma2"], l_xy=model["l_xy"], l_z=model["l_z"],
+        sigma2=model["sigma2"], l_z=model["l_z"],
     )
     y_pred = X_T @ model["beta"] + Sigma_TD @ model["alpha_gls"]
 
@@ -476,16 +475,23 @@ def sample_grid_from_trend_and_sigma( #Évalue l'espérance conditionnelle sur `
 
     rng = np.random.default_rng(seed)
 
-    mu_grid, _ = predict_kriging_3d(model_1, coords_grid, batch_size=1000)
+    beta = model_1["beta"]
+    X = build_design_matrix_3d(coords_grid, model_1["z_ref"])
 
-    sigma_hat = float(np.sqrt(max(model_1["sigma2"], 0.0)))
-    eps = rng.normal(loc=0.0, scale=sigma_hat, size=len(coords_grid))
+    mu_grid =  X @ beta
+
+    Sigma_DD = matern32_aniso_cov_matrix(coords_grid, coords_grid, sigma2=model_1["sigma2"], l_z=model_1["l_z"])
+
+    eps = rng.multivariate_normal(np.zeros((len(coords_grid),)), Sigma_DD, method="cholesky")
+
+    print(f"{eps.shape = }")
+
     return mu_grid + eps
 
 
-# --- Étape 1 : estimation de la tendance déterministe et de la covariance sur les données réelles
-#print("ETAPE 1 : INFERENCE")
-#model_1 = fit_geostat_model_3d(
+# # --- Étape 1 : estimation de la tendance déterministe et de la covariance sur les données réelles
+# print("ETAPE 1 : INFERENCE")
+# model_1 = fit_geostat_model_3d(
 #    coords=coords_obs,
 #    y=y_obs,
 #    l_xy=300.0,
@@ -494,12 +500,12 @@ def sample_grid_from_trend_and_sigma( #Évalue l'espérance conditionnelle sur `
 #    seed=42,
 #    lz_bounds=(2.0, 200.0),
 #    tau2_min=1e-3,
-#)
-#print(f"[Étape 1] beta_hat   = {model_1['beta']}")
-#print(f"[Étape 1] sigma2_hat = {model_1['sigma2']:.6g} (sigma = {np.sqrt(model_1['sigma2']):.6g})")
-#print(f"[Étape 1] l_xy       = {model_1['l_xy']:.6g} m (fixé)")
-#print(f"[Étape 1] l_z_hat    = {model_1['l_z']:.6g} m (MLE)")
-#print(f"[Étape 1] tau2_hat   = {model_1['tau2']:.6g}")
+# )
+# print(f"[Étape 1] beta_hat   = {model_1['beta']}")
+# print(f"[Étape 1] sigma2_hat = {model_1['sigma2']:.6g} (sigma = {np.sqrt(model_1['sigma2']):.6g})")
+# print(f"[Étape 1] l_xy       = {model_1['l_xy']:.6g} m (fixé)")
+# print(f"[Étape 1] l_z_hat    = {model_1['l_z']:.6g} m (MLE)")
+# print(f"[Étape 1] tau2_hat   = {model_1['tau2']:.6g}")
 
 import json
 
@@ -534,7 +540,7 @@ def read_dict_from_json(filename: str) -> dict:
 
     return data
 
-#write_dict_to_json(model_1, "model_1.json")
+# write_dict_to_json(model_1, "model_1.json")
 
 
 model_1 = read_dict_from_json('model_1.json')
@@ -542,46 +548,49 @@ model_1 = read_dict_from_json('model_1.json')
 
 # Création de la grille et valeur = espérance + N(0, sigma)
 
-#coords_coarse = make_coarse_grid_adaptive_z(
-#    x_center=float(np.mean(coords_obs[:, 0])),
-#    y_center=float(np.mean(coords_obs[:, 1])),
-#    nx=30,
-#    ny=30
-#)
+
+DOMAIN_WIDTH = 3000
+
+CARAC_DIST = 100
+
+nx = DOMAIN_WIDTH // CARAC_DIST
+ny = DOMAIN_WIDTH // CARAC_DIST 
 
 
-DOMAIN_WIDTH = 60000
-DOMAIN_HEIGHT = 3000
+xs = np.linspace(- DOMAIN_WIDTH/2, DOMAIN_WIDTH/2, 15)
+ys = np.linspace(- DOMAIN_WIDTH/2, DOMAIN_WIDTH/2, 15)
 
-CARAC_DIST_XY = 300 
-CARAC_DIST_Z = 50
+zs_upper = np.linspace( 10,  200, 10)
+zs_lower = np.linspace(210, 3000, 10)
 
-nx = 3 * DOMAIN_WIDTH // CARAC_DIST_XY
-ny = 3 * DOMAIN_WIDTH // CARAC_DIST_XY
-nz = 3 * DOMAIN_HEIGHT // CARAC_DIST_Z
 
-print(f"{nx = }")
-print(f"{ny = }")
-print(f"{nz = }")
+XX_upper, YY_upper, ZZ_upper = np.meshgrid(xs, ys, zs_upper, indexing="ij")
+XX_lower, YY_lower, ZZ_lower = np.meshgrid(xs, ys, zs_lower, indexing="ij")
 
-print("ON COMMENCE LA GRILLE")
-coords_coarse = make_regular_grid_1km_3km(
-    DOMAIN_WIDTH,
-    DOMAIN_HEIGHT,
-    nx = nx,
-    ny = ny,
-    nz = nz
-)
+coords_upper = np.column_stack([XX_upper.ravel(), YY_upper.ravel(), ZZ_upper.ravel()])
+coords_lower = np.column_stack([XX_lower.ravel(), YY_lower.ravel(), ZZ_lower.ravel()])
 
-y_coarse = sample_grid_from_trend_and_sigma(
-    model_1=model_1,
-    coords_grid=coords_coarse,
+
+print(f"upper prediction {coords_upper.shape} points")
+y_upper = sample_grid_from_trend_and_sigma(
+    model_1 = model_1,
+    coords_grid=coords_upper,
     seed=42
 )
 
+model_1["sigma2"] /= 10
+
+print(f"lower prediction {coords_lower.shape} points")
+y_lower = sample_grid_from_trend_and_sigma(
+    model_1 = model_1,
+    coords_grid=coords_lower,
+    seed=42
+)
+
+
 random_field = {
-    "coords" : coords_coarse,
-    "values" : y_coarse,
+    "coords" : np.concatenate((coords_upper, coords_lower), axis=0),
+    "values" : np.concatenate((y_upper, y_lower), axis=0),
 }
 
 write_dict_to_json(random_field, "sea_grid.json")

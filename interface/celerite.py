@@ -37,10 +37,10 @@ def write_dict_to_json(data: dict, filename: str):
 
 
 class ChampCelerite:
-    CONDUCTIVITY: float = 5
+    CONDUCTIVITY: float = 4.7
     LONGITUDE: float = 12.56
     LATITUDE : float = 40.028
-    COEFF_P: float = 0.1017
+    COEFF_P: float = 1.016
 
     model: dict
     grid : dict
@@ -63,6 +63,8 @@ class ChampCelerite:
 
         except FileNotFoundError:
             pass
+        
+        print("Precomputing Kriging Values")
 
         sigma2 = self.model["sigma2"]
         l_z = self.model["l_z"]
@@ -72,7 +74,7 @@ class ChampCelerite:
         X = self._build_design_matrix(self.grid["coords"], z_ref=self.model["z_ref"])
         n_obs, n_cov = X.shape
     
-        Sigma_DD = self._matern32_aniso_cov_matrix(self.grid["coords"], self.grid["coords"], sigma2=sigma2, l_xy=l_xy, l_z=l_z)
+        Sigma_DD = self._matern32_aniso_cov_matrix(self.grid["coords"], self.grid["coords"], sigma2=sigma2, l_z=l_z)
         V_DD = Sigma_DD + tau2 * np.eye(n_obs)
         c_fac, lower = cho_factor(V_DD, lower=True)
 
@@ -86,11 +88,14 @@ class ChampCelerite:
         self._kriging_fixed = cho_solve((c_fac, lower), y - X @ beta_hat)
         write_dict_to_json({"_kriging_fixed" : self._kriging_fixed},"_preprocess_kriging.json" )
 
-    def _build_design_matrix(
-            self,
-            coords: np.ndarray,
-            z_ref: float,
-        ) -> np.ndarray:
+    def _build_design_matrix( #construction de la matrice X
+        self,
+        coords: np.ndarray,
+        z_ref: float,
+        x_ref: float = 0.0,
+        y_ref: float = 0.0,
+        l_xy: float = 300.0,
+    ) -> np.ndarray:
         x = coords[:, 0]
         y = coords[:, 1]
         z = np.maximum(coords[:, 2], 1.0)
@@ -107,19 +112,22 @@ class ChampCelerite:
         scaled = np.sqrt(5.0) * r_abs / length_scale
         return (1.0 + scaled + (scaled ** 2) / 3.0) * np.exp(-scaled)
 
+
     def _matern32_aniso_cov_matrix(
         self,
         P1: np.ndarray,
         P2: np.ndarray,
         sigma2: float,
-        l_xy: float,
         l_z: float,
     ) -> np.ndarray:
-        dx = P1[:, 0:1] - P2[:, 0:1].T
-        dy = P1[:, 1:2] - P2[:, 1:2].T
-        dz = P1[:, 2:3] - P2[:, 2:3].T
-        d_xy = np.hypot(dx, dy) #distance euclidienne
-        return sigma2 * self._matern52_1d(d_xy, l_xy) * self._matern52_1d(dz, l_z) #produit des deux noyaux de Matérn avec des longueurs caractéristiques différentes
+
+        P1 = P1.reshape((len(P1) ,1,  -1))
+        P2 = P2.reshape((1, len(P2), -1))
+
+        d = np.linalg.norm(P1 - P2, axis=2)
+
+        return sigma2 * self._matern52_1d(d, l_z)
+    
 
     def _predict_kriging(self, target):
         coords_D = self.grid["coords"]
@@ -131,11 +139,12 @@ class ChampCelerite:
         
         Sigma_TD = self._matern32_aniso_cov_matrix(
             target, coords_D,
-            sigma2=self.model["sigma2"], l_xy=self.model["l_xy"], l_z=self.model["l_z"],
+            sigma2=self.model["sigma2"], l_z=self.model["l_z"],
         )
         y_pred = X_T @ self.model["beta"] + Sigma_TD @ self._kriging_fixed
 
         return y_pred
+    
     
     def get_celerite(self, pos):
         t =  self._predict_kriging(np.array([pos]))
@@ -145,4 +154,4 @@ class ChampCelerite:
         SP = gsw.SP_from_C(self.CONDUCTIVITY, t, p)                       # salinité pratique
         SA = gsw.SA_from_SP(SP, p, self.LONGITUDE, self.LATITUDE)         # salinité absolue (g/kg)
 
-        return gsw.sound_speed_t_exact(SA, t, p)
+        return gsw.sound_speed_t_exact(SA, t, p)[0]

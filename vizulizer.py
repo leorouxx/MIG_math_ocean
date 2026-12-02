@@ -4,11 +4,12 @@ import plotly.graph_objects as go
 
 
 class Ray : 
-    def __init__(self, Q, T, A, Sigma, Cm):
+    def __init__(self, Q, T, A, Sigma, Log_det_J, Cm):
         self.Q = Q
         self.T = T
         self.A = A
         self.Sigma = Sigma
+        self.Log_det_J = Log_det_J
         self.Cm = Cm
 
 def read_data(path):
@@ -18,16 +19,18 @@ def read_data(path):
     Data_rays = []
 
     for ray in Rays:
-        data = ray.split(";")
+        data = ray.split(";")[:-1]
 
         Q = np.empty((len(data), 3))
         T = []
         A = []
         Sigma = []
+        Log_det_J = []
         Cm = []
 
         for i, step in enumerate(data):
             val = step.split()
+            print(len(val))
 
             Q[i, :] = np.array([
                 float(val[0]),
@@ -38,13 +41,13 @@ def read_data(path):
             T.append(float(val[3]))
             A.append(float(val[4]))
             Sigma.append(float(val[5]))
-            Cm.append(int(val[6]) == 1)
+            Log_det_J.append(float(val[6]))
+            Cm.append(int(val[7]) == 1)
 
         Data_rays.append(
             Ray(Q, np.array(T), np.array(A),
-                np.array(Sigma), np.array(Cm))
+                np.array(Sigma), np.array(Log_det_J), np.array(Cm))
         )
-
     return Data_rays
 
 
@@ -79,6 +82,23 @@ if __name__ == "__main__":
             aspectmode="data"
         ),
         title="3D Ray visualization"
+    )
+
+    fig.show()
+
+    fig = go.Figure()
+        
+
+
+    # Layout
+    fig.update_layout(
+        scene=dict(
+            xaxis_title='X',
+            yaxis_title='Y',
+            zaxis_title='Z',
+            aspectmode='manual',
+            aspectratio=dict(x=1, y=1, z=1)
+        )
     )
 
     fig.show()

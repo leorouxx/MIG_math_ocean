@@ -1,6 +1,8 @@
 from numba import njit
 import numpy as np
 from profil_celerite import c_nb
+#from interface.celerite import ChampCelerite
+#from functools import lru_cache
 
 # DÉFINITION DES CONSTANTES
 
@@ -11,13 +13,17 @@ CONST = np.array([
     1e-4, # dz data/data0
     6e4, # w  
 
-    500, # S_SPAN
-    100, # PAS_ENREGISTRE
+    50, # S_SPAN
+    200, # PAS_ENREGISTRE
 
     1e-10, # norm_p_min
     1e-4  # epsilon
 ], dtype=np.float64)
+#champ_celerite = ChampCelerite()
 
+
+
+#@lru_cache
 @njit
 def c(x,y,z):
     #return 1520 * (1 - 1e-4*z)**-2

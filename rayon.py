@@ -170,6 +170,7 @@ def Runge_Kutta_etape(etat, c, grad_c_2, grad_c, ds):
 # CI = [nb_rayon, X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 (de taille nb_rayon), 
 #       CONST, c, grad_c_2, grad_c, id_thread, M initiale, Amplitude initiale en decibel,debug,Id_rayon]
 def main(CI, queue):
+    #print(CI[0])
     nb_etape_max = round(CI[7][5]/CI[7][0]) # S_SPAN/ds, nombre d'étape de simulation
                                             # du modèle
     c = CI[8]
@@ -223,6 +224,7 @@ def main(CI, queue):
             Etat = []
             enregistrement_id = 0
 
+    queue.put(Etat)
     print(f'Fin thread {CI[11]}') 
     queue.put(None)
 

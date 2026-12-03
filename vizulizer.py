@@ -2,16 +2,16 @@ import numpy as np
 import matplotlib.pyplot as plt
 import plotly.graph_objects as go
 from tqdm import tqdm
-
+from const import CONST
 
 class Ray : 
-    def __init__(self, Q, T, A, Sigma, Log_det_J, Cm):
+    def __init__(self, Q, T, A, Sigma, Log_det_J):
         self.Q = Q
         self.T = T
         self.A = A
         self.Sigma = Sigma
         self.Log_det_J = Log_det_J
-        self.Cm = Cm
+
 
 def read_data(path):
     with open(path) as file : 
@@ -27,10 +27,9 @@ def read_data(path):
         A = []
         Sigma = []
         Log_det_J = []
-        Cm = []
 
         for i, step in enumerate(data):
-            x, y, z, temps, amplitude, sigma, logJ, cm  = step.split(' ')
+            x, y, z, temps, amplitude, sigma, logJ = step.split(' ')
 
             Q[i, :] = np.array([
                 float(x),
@@ -42,68 +41,106 @@ def read_data(path):
             A.append(float(amplitude))
             Sigma.append(float(sigma))
             Log_det_J.append(float(logJ))
-            Cm.append(int(cm) == 1)
 
         Data_rays.append(
             Ray(Q, np.array(T), np.array(A),
-                np.array(Sigma), np.array(Log_det_J), np.array(Cm))
+                np.array(Sigma), np.array(Log_det_J))
         )
     return Data_rays
 
 
 
-if __name__ == "__main__":
+def afficher_caustique():
 
-    L = read_data("data/data0")
+    SEUIL = -100e3
 
-    fig = go.Figure()
+    L = read_data("data/data1")
 
-    for i, ray in enumerate(L):
-        fig.add_trace(go.Scatter3d(
-            x=ray.Q[:, 0],
-            y=ray.Q[:, 2],
-            z=ray.Q[:, 1],
-            mode="markers",
-            marker=dict(
-                size=3,
-                color=ray.A,
-                colorscale="Viridis",
-                colorbar=dict(title="A") if i == 0 else None,
-                showscale=(i == 0)
-            ),
-            name=f"Ray {i}"
-        ))
-
-    fig.update_layout(
-        scene=dict(
-            xaxis_title="X",
-            yaxis_title="Y",
-            zaxis_title="Z",
-            aspectmode="data"
-        ),
-        title="3D Ray visualization"
-    )
-
-    fig.show()
+    sigma_max = []
 
     fig = go.Figure()
+    fig2 = go.Figure()
+    fig3 = go.Figure()
 
     print("Plot des rayons")
+
     for i, ray in tqdm(enumerate(L)):
+
+        d_logdetj = np.array([
+            (ray.Log_det_J[j+1] - ray.Log_det_J[j]) / CONST[0]
+            for j in range(len(ray.Log_det_J)-1)
+        ])
+
+        d2_logdetj = np.array([
+            (d_logdetj[j+1] - d_logdetj[j]) / CONST[0]
+            for j in range(len(d_logdetj)-1)
+        ])
+
+        # Recherche du premier franchissement du seuil
+        indices = np.where(d_logdetj <= SEUIL)[0]
+
+        if len(indices) > 0:
+            indice_max = indices[0]
+            sigma_limite = ray.Sigma[indice_max]
+        else:
+            sigma_limite = ray.Sigma[-1]
+
+        sigma_max.append(sigma_limite)
+
+        # Tracé du log du déterminant
         fig.add_trace(go.Scatter(
-            x=ray.Sigma,
+            x=ray.T,
             y=ray.Log_det_J,
             mode="lines",
             name=f"Ray {i}"
         ))
+        sigma_d2 = np.asarray(ray.Sigma[:-1])
+        mask = sigma_d2 <= sigma_limite
+        # Tracé de la dérivée première
+        fig2.add_trace(go.Scatter(
+            x=ray.T[:-1][mask],
+            y=d_logdetj[mask],
+            mode="lines",
+            name=f"Ray {i}"
+        ))
+
+        # Tracé de la dérivée seconde jusqu'au seuil
+      # Tracé de la dérivée seconde jusqu'au seuil
+
+        sigma_d2 = np.asarray(ray.Sigma[:-2])
+
+
+
+
+        fig3.add_trace(go.Scatter(
+            x=sigma_d2,
+            y=d2_logdetj,
+            mode="lines",
+            name=f"Ray {i}"))
+
+    
+
+    fig.show()
+    fig2.show()
+    fig3.show()
+    print(sigma_max)
+
+    return sigma_max
+
+
+
+
 
     fig.update_layout(
         title="Evolution de log_det_J en fonction du temps",
-        xaxis_title="Sigma S",
+        xaxis_title="Temps t",
         yaxis_title="log_det_J",
         template="plotly_white"
     )
 
     fig.show()
+    fig2.show()
+    fig3.show()
 
-
+if __name__ == '__main__':
+    afficher_caustique()

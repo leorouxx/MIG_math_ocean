@@ -17,7 +17,7 @@ warnings.filterwarnings("ignore", category=NumbaExperimentalFeatureWarning)
 
 
 # renvoie la BCR (t, e1, e2)
-@njit
+#@njit
 def bcr(etat, c, w):
     x, y, z, px, py, pz, _, a1, a2, a3 = etat[0:10]
     racine1 = np.linalg.norm(np.array([px, py]))
@@ -70,7 +70,7 @@ def bcr(etat, c, w):
     t = p/np.linalg.norm(p)
     return t, e1, e2
 
-@njit
+#@njit
 def Hess_c_n (c, epsilon, x, y, z, e1, e2) :
     c_centre = c (x, y, z)
 
@@ -102,9 +102,9 @@ def Hess_c_n (c, epsilon, x, y, z, e1, e2) :
     return (-1.0 / c_centre**2) * S
 
 # derive les variables d'état :c(x, y, z)
-@njit
+#@njit
 def func(etat, c, grad_c_2, grad_c):
-    x, y, z, px, py, pz, tps,alp_1, alp_2,alp_3,M_11, M_12, M_21, M_22, F, _, _ = etat
+    x, y, z, px, py, pz, tps,alp_1, alp_2,alp_3,M_11, M_12, M_21, M_22, F, _, _, _ = etat
     #F = integral(0-->sigma (c*tr(M)))
     d_etat = np.ones_like(etat)*(-1)
 
@@ -152,14 +152,15 @@ def func(etat, c, grad_c_2, grad_c):
     d_etat[14] = (2 * CONST[4])*(M_11 + M_22) # df/ds = 2*w*tr(M)
     d_etat[15] = 2*CONST[4]/c(x,y,z)
 
-    d_etat[16] = 2*CONST[4]*c(x,y,z)*(M_11+M_22)
+    d_etat[16] = 0 
+    d_etat[17] = (2 * c(x,y,z) * CONST[4])*(M_11 + M_22) 
 
     return d_etat
 
 # renvoie l'état à l'étape d'après
-@njit
+#@njit
 def Runge_Kutta_etape(etat, c, grad_c_2, grad_c, ds):
-    k1 = func(etat                          , c, grad_c_2, grad_c)
+    k1 = func(etat                    , c, grad_c_2, grad_c)
     k2 = func(etat.copy() + k1 * ds/2 , c, grad_c_2, grad_c)
     k3 = func(etat.copy() + k2 * ds/2 , c, grad_c_2, grad_c)
     k4 = func(etat.copy() + k3 * ds   , c, grad_c_2, grad_c)
@@ -176,7 +177,7 @@ def main(CI, queue):
     c = CI[8]
     Etat = []
     enregistrement_id = 0
-
+    
     
     for id_rayon in range(CI[0]):
         etat = np.array([CI[1][id_rayon], CI[2][id_rayon], CI[3][id_rayon], # q
@@ -184,16 +185,20 @@ def main(CI, queue):
                         0,                                                  # t
                         0, 0, 0,                                            # alpha
                         CI[12][0,0], CI[12][1,0], CI[12][0,1], CI[12][1,1], # M_11,M_12,M_12,M_21
-                        0, 0, CI[13]])                                              # fonction F, sigma, amplitude                                 
+                        0, 0, CI[13],                                       # fonction F, sigma, amplitude                  
+                        0                                                   # log(det(J))
+                        ])                                                           
         
         
 
         # Enregistrement des CIw
         Etat.append([etat])
+
         ds = CONST[0]
 
         
         for i in range(1, nb_etape_max):
+            logdetj_old = etat[17]
             res = Runge_Kutta_etape(etat, CI[8], CI[9], CI[10], ds)
             if res[2] > 0:
                 break # on arrete la simulation à la surface 
@@ -214,6 +219,7 @@ def main(CI, queue):
                 etat[16] = -1
                 #break
 
+            logdetj_new = etat[17]
 
             # Enregistrement         
             if i % CI[7][6] == 0:    
@@ -226,7 +232,7 @@ def main(CI, queue):
             Etat = []
             enregistrement_id = 0
 
-    print(f'Fin thread {CI[11]}') 
+    # print(f'Fin thread {CI[11]}') 
     queue.put(None)
 
 
@@ -235,15 +241,19 @@ if __name__ == "__main__":
     P = []
     queue = Queue()
 
-    for ci in CI(32): # Il y a 32 coeurs
+    nb_process = 32
+    CI_tab = CI(nb_process)
+    for ci in CI_tab: # Il y a 32 coeurs
         p = Process(target=main, args=(ci, queue))
         P.append(p)
 
     for p in P:
         p.start()
 
-    with open("data/data1", "w") as data:
-        en_cours = 32
+    nb_en_cours = 0
+    nb_rayons = sum(ci[0])
+    with open("data/data2", "w") as data:
+        en_cours = nb_process
         while(en_cours  > 0):
             Etat = queue.get()
             if Etat is None:
@@ -251,19 +261,19 @@ if __name__ == "__main__":
             else:
                 #print(Etat)
                 for Etat_ray in Etat:
+                    nb_process = nb_process + 1
                     for etat in Etat_ray:
                         data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
                         data.write(f'{etat[6]} ')                     # temps
                         data.write(f'{etat[16]} ')
                         data.write(f'{etat[15]} ')
+                        data.write(f'{etat[17]}')
                         data.write(';')
                     data.write('\n')
-            
+            print("\rRayon {nb_fini}/{nb_rayons}", end='')
     
     
     fin = time.time()
 
-
+    print()
     print(f'Durée : {fin-debut:.3}s')
-    tracer_valeurs_propres()   # <-- ajout : le tracé se fait une fois la simulation terminée
-

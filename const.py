@@ -17,6 +17,8 @@ CONST = np.array([
     10, # PAS_ENREGISTRE
 
     1e-10, # norm_p_min
+
+    1e-4,  # epsilon
 ], dtype=np.float64)
 
 

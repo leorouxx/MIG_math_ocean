@@ -21,17 +21,20 @@ def sphere(w, c, center = (0, 0, -2000), radius = 10, Nphi=10, Ntheta=20, phi0 =
 
     return (x,y,z, px, py, pz) 
 
-#6.67e2
-def CI(nb_process):
-    Nphi = 1
-    Ntheta = 1
-    phi0 = 5 * np.pi / 100
-    phi1 = np.pi/2 
-    theta1 = np.pi
-    nb_rayon = Nphi*Ntheta
 
-    X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 = sphere(CONST[4], c, radius=0.5, Nphi=Nphi, Ntheta=Ntheta, phi0=phi0,  phi1=phi1, theta1=theta1, center=(0,0,-2000))
-    
+def CI(nb_process):
+    Nphi = 8
+    Ntheta = 8
+    phi0 = 38 * np.pi / 100
+    phi1 = 49 * np.pi / 100 
+    theta1 = np.pi / 3000
+    nb_rayon = Nphi*Ntheta
+    radius = 0.5
+
+    X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 = sphere(CONST[4], c, radius=radius, Nphi=Nphi, Ntheta=Ntheta, phi0=phi0,  phi1=phi1, theta1=theta1, center=(0,0,-200))
+
+    M_0 = np.array ([[1/(c(X_0[0],Y_0[0],Z_0[0])* radius),0],[0,1/(c(X_0[0],Y_0[0],Z_0[0])* radius)]])
+    a_0 = 200
 
     return [
         [
@@ -50,8 +53,8 @@ def CI(nb_process):
             grad_c_2, 
             grad_c, 
             i,
-            0,  #! temporaire cf groupe 4
-            0,  #! temporaire cf groupe 4
+            M_0,
+            a_0,
             False,
             [id_rayon for id_rayon in range((nb_rayon * i) // nb_process, (nb_rayon * (i + 1)) // nb_process)]
         ] 

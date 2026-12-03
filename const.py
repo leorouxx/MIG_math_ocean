@@ -1,14 +1,16 @@
 from numba import njit
 import numpy as np
-from profil_celerite import  c_nb
+from functools import lru_cache
+# from profil_celerite import  c_nb
+from interface.celerite import ChampCelerite
 
 # DÉFINITION DES CONSTANTES
 
 CONST = np.array([
     1e-3, # ds 
-    1e-6, # dx 
-    1e-6, # dy 
-    1e-6, # dz 
+    1e-4, # dx 
+    1e-4, # dy 
+    1e-4, # dz 
     6e4, # w  
 
     100, # S_SPAN
@@ -17,33 +19,37 @@ CONST = np.array([
     1e-10, # norm_p_min
 ], dtype=np.float64)
 
-@njit
-def c(x,y,z):
-    return c_nb(-z)
 
-@njit
+champ_celerite = ChampCelerite()
+
+#@njit
+@lru_cache()
+def c(x,y,z):
+    return champ_celerite.get_celerite([x,y,-z])
+
+#@njit
 def grad_c_2_x(x, y, z):
     return (c(x + CONST[1], y, z)**-2 - c(x, y, z)**-2) / CONST[1]
 
-@njit
+#@njit
 def grad_c_2_y(x, y, z):
     return (c(x, y + CONST[2], z)**-2 - c(x, y, z)**-2) / CONST[2]
 
-@njit
+#@njit
 def grad_c_2_z(x, y, z):
     return (c(x, y, z + CONST[3])**-2 - c(x, y, z)**-2) / CONST[3]
 
 grad_c_2 = (grad_c_2_x, grad_c_2_y, grad_c_2_z)
 
-@njit
+#@njit
 def grad_c_x(x, y, z):
     return (c(x + CONST[1], y, z) - c(x, y, z)) / CONST[1]
 
-@njit
+#@njit
 def grad_c_y(x, y, z):
     return (c(x, y + CONST[2], z) - c(x, y, z)) / CONST[2]
 
-@njit
+#@njit
 def grad_c_z(x, y, z):
     return (c(x, y, z + CONST[3]) - c(x, y, z)) / CONST[3]
 

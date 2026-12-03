@@ -15,22 +15,22 @@ def sphere(w, c, center = (0, 0, -2000), radius = 10, Nphi=10, Ntheta=20, phi0 =
     y = center[1] + radius * np.sin(phi) * np.sin(theta)
     z = center[2] + radius * np.cos(phi)
 
-    px = w * (x - center[0])/(radius * c(x, y,z))
-    py = w * (y - center[1])/(radius * c(x, y,z))
-    pz = w * (z - center[2])/(radius * c(x, y,z))
+    px = w * (x - center[0])/(radius * np.vectorize(c)(x, y,z))
+    py = w * (y - center[1])/(radius * np.vectorize(c)(x, y,z))
+    pz = w * (z - center[2])/(radius * np.vectorize(c)(x, y,z))
 
     return (x,y,z, px, py, pz) 
 
-
+#6.67e2
 def CI(nb_process):
-    Nphi = 64
+    Nphi = 1
     Ntheta = 1
-    phi0 = 10*np.pi/100
-    phi1 = 50*np.pi/100
-    theta1 = 0.5
+    phi0 = 5 * np.pi / 100
+    phi1 = np.pi/2 
+    theta1 = np.pi
     nb_rayon = Nphi*Ntheta
 
-    X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 = sphere(CONST[4], c, Nphi=Nphi, Ntheta=Ntheta, phi0=phi0,  phi1=phi1, theta1=theta1, center=(0,0,-2000))
+    X_0, Y_0, Z_0, P_x_0, P_y_0, P_z_0 = sphere(CONST[4], c, radius=0.5, Nphi=Nphi, Ntheta=Ntheta, phi0=phi0,  phi1=phi1, theta1=theta1, center=(0,0,-2000))
     
 
     return [

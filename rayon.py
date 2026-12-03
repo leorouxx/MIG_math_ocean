@@ -4,6 +4,7 @@ from multiprocessing import Process, Queue
 from conditions_initiales import CI
 from numba import njit
 from const import CONST
+from tqdm import tqdm
 
 import warnings
 
@@ -13,7 +14,7 @@ warnings.filterwarnings("ignore", category=NumbaExperimentalFeatureWarning)
 
 
 # derive les variables d'état :
-@njit
+##@njit
 def func(etat, c, grad_c_2, grad_c):
     x, y, z, px, py, pz, _, _, _, _ = etat
 
@@ -53,7 +54,7 @@ def func(etat, c, grad_c_2, grad_c):
 
 
 # renvoie l'état à l'étape d'après
-@njit
+##@njit
 def Runge_Kutta_etape(etat, c, grad_c_2, grad_c, ds):
     k1 = func(etat                  , c, grad_c_2, grad_c)
     k2 = func(etat + k1 * ds/2, c, grad_c_2, grad_c)
@@ -63,7 +64,7 @@ def Runge_Kutta_etape(etat, c, grad_c_2, grad_c, ds):
     return etat + (k1 + 2*k2 + 2*k3 + k4) * ds / 6
 
 # renvoie la BCR (t, e1, e2)
-@njit
+##@njit
 def bcr(etat, c, w):
     x, y, z, px, py, pz, _, a1, a2, a3 = etat
     racine1 = np.linalg.norm(np.array([px, py]))
@@ -146,12 +147,13 @@ def main(CI, queue):
                 break # on arrete la simulation à la surface
             if res[2] < -5000:
                 break # On n'a pas de c pertinant plus profond 
-            if res[2] >-150:
-                ds = CONST[0]/100
-            else:
-                ds = CONST[0]
-               
+            # if res[2] >-150:
+            #     ds = CONST[0]/100
+            # else:
+            #     ds = CONST[0]
+
             etat = res.copy()
+            # print(np.linalg.norm(np.array(etat[3:6]))/ (CONST[4] * CI[8](etat[0], etat[1], etat[2])**-1 ))
 
 
             # Enregistrement     
@@ -161,7 +163,7 @@ def main(CI, queue):
 
         enregistrement_id = enregistrement_id + 1
 
-        if id_rayon % 5 == 0: # tous les 5 rayons, on dump
+        if id_rayon % 1 == 0: # tous les 5 rayons, on dump
             if CI[14]: #if debug
                 queue.put((Etat, Bcr))
             else:
@@ -171,7 +173,7 @@ def main(CI, queue):
             enregistrement_id = 0
 
 
-    print(f'Fin thread {CI[11]}') 
+    # print(f'Fin thread {CI[11]}') 
 
     queue.put(None)
 
@@ -183,31 +185,37 @@ if __name__ == "__main__":
     P = []
     queue = Queue()
 
-    for ci in CI(32): # Il y a 32 coeurs
+    nb_process = 80
+    CI_tab = CI(nb_process)
+    for ci in CI_tab: # Il y a 32 coeurs
         p = Process(target=main, args=(ci, queue))
         P.append(p)
 
     for p in P:
         p.start()
 
-    with open("data/data1", "w") as data:
-        en_cours = 32
+
+    nb_rayon_trace = 0
+    nb_rayon_tot = sum([ci[0] for ci in CI_tab])
+    with open("data/data10", "x") as data:
+        en_cours = nb_process
         while(en_cours  > 0):
             Etat = queue.get()
             if Etat is None:
                 en_cours = en_cours-1
             else:
-                #print(Etat)
                 for id_ray, Etat_ray in Etat:
+                    nb_rayon_trace = nb_rayon_trace + 1 
                     data.write(f'{id_ray}|')
                     for etat in Etat_ray:
                         data.write(f'{etat[0]} {etat[1]} {etat[2]} ') # x y z
                         data.write(f'{etat[6]}')                      # temps
                         data.write(';')
                     data.write('\n')
+                print(f'\rRayon {nb_rayon_trace}/{nb_rayon_tot}', end='')
         
 
 
     fin = time.time()
-
+    print()
     print(f'Durée : {fin-debut:.3}s')
